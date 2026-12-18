@@ -1,13 +1,10 @@
 "use client";
 
+import { ReadAloud } from "@/features/audio/read-aloud";
 import type { SynthesisData } from "./types";
 
-/**
- * Toolbar slot for Listen / Quiz / Share / PDF. Each feature module adds its
- * button here as it lands (M6, M8, M10).
- */
+/** Toolbar: Listen / Quiz / Share / PDF. */
 export function SynthesisActions({ data, onChanged }: { data: SynthesisData; onChanged: () => void }) {
-  void data;
   void onChanged;
-  return null;
+  return <ReadAloud ownerType="synthesis" ownerId={data.synthesis.id} title={data.synthesis.title} />;
 }

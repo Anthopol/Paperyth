@@ -5,7 +5,7 @@ import { ExternalLink } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import type { PaperNote } from "@/lib/llm/prompts/note";
 import { authorLine } from "@/lib/research/format";
-import { NoteBrief, noteToText } from "@/features/papers/note-brief";
+import { NoteBrief } from "@/features/papers/note-brief";
 import { GenerateBrief } from "@/features/papers/generate-brief";
 import { SourceBadge } from "@/features/papers/badges";
 import { ReadAloud } from "@/features/audio/read-aloud";
@@ -117,7 +117,7 @@ export default async function PaperPage({ params }: { params: Promise<{ id: stri
 
       {note && (
         <div className="mt-6">
-          <ReadAloud ownerType="paper" ownerId={paper.id} title={paper.title} text={noteToText(paper.title, note)} />
+          <ReadAloud ownerType="paper" ownerId={paper.id} title={paper.title} />
         </div>
       )}
 

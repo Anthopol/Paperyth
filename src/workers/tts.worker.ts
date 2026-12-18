@@ -1,0 +1,82 @@
+/// <reference lib="webworker" />
+/**
+ * Text-to-speech on the device: Kokoro-82M (ONNX) via kokoro-js. WebGPU when
+ * available, otherwise WASM. Also encodes finished audio to MP3 (lamejs).
+ */
+import { KokoroTTS } from "kokoro-js";
+import { Mp3Encoder } from "@breezystack/lamejs";
+import { floatTo16 } from "../lib/audio/pcm";
+
+type Req =
+  | { id: number; type: "load" }
+  | { id: number; type: "speak"; text: string; voice: string; speed?: number }
+  | { id: number; type: "mp3"; chunks: Float32Array[]; sampleRate: number; kbps?: number };
+
+const post = (m: unknown, transfer: Transferable[] = []) => (self as unknown as Worker).postMessage(m, transfer);
+
+let model: Promise<{ tts: KokoroTTS; device: string }> | null = null;
+
+function load() {
+  if (!model) {
+    const progress_callback = (p: { status?: string; progress?: number }) => {
+      if (p.status === "progress" && typeof p.progress === "number") post({ id: -1, progress: p.progress });
+    };
+    const id = "onnx-community/Kokoro-82M-v1.0-ONNX";
+    const hasGpu = typeof navigator !== "undefined" && "gpu" in navigator;
+    model = (async () => {
+      if (hasGpu) {
+        try {
+          return { tts: await KokoroTTS.from_pretrained(id, { dtype: "fp32", device: "webgpu", progress_callback }), device: "webgpu" };
+        } catch {
+          // fall through to WASM
+        }
+      }
+      return { tts: await KokoroTTS.from_pretrained(id, { dtype: "q8", device: "wasm", progress_callback }), device: "wasm" };
+    })();
+    model.catch(() => (model = null));
+  }
+  return model;
+}
+
+function mp3(chunks: Float32Array[], sampleRate: number, kbps = 64): Uint8Array {
+  const enc = new Mp3Encoder(1, sampleRate, kbps);
+  const parts: Uint8Array[] = [];
+  const BLOCK = 1152 * 8;
+  for (const c of chunks) {
+    const pcm = floatTo16(c);
+    for (let i = 0; i < pcm.length; i += BLOCK) {
+      const out = enc.encodeBuffer(pcm.subarray(i, i + BLOCK));
+      if (out.length) parts.push(out);
+    }
+  }
+  const end = enc.flush();
+  if (end.length) parts.push(end);
+  const total = parts.reduce((s, p) => s + p.length, 0);
+  const all = new Uint8Array(total);
+  let o = 0;
+  for (const p of parts) {
+    all.set(p, o);
+    o += p.length;
+  }
+  return all;
+}
+
+self.onmessage = async (e: MessageEvent<Req>) => {
+  const m = e.data;
+  try {
+    if (m.type === "load") {
+      const { device } = await load();
+      post({ id: m.id, device });
+    } else if (m.type === "speak") {
+      const { tts } = await load();
+      const audio = await tts.generate(m.text, { voice: m.voice as "af_heart", speed: m.speed ?? 1 }); // any Kokoro voice id from the UI list
+      const samples = audio.audio as Float32Array;
+      post({ id: m.id, samples, sampleRate: audio.sampling_rate }, [samples.buffer]);
+    } else if (m.type === "mp3") {
+      const bytes = mp3(m.chunks, m.sampleRate, m.kbps);
+      post({ id: m.id, mp3: bytes }, [bytes.buffer]);
+    }
+  } catch (err) {
+    post({ id: m.id, error: (err as Error).message || "speech failed" });
+  }
+};

@@ -78,5 +78,24 @@ Decisions:
   commentary with top/bottom placement, "Compare with AI original" (paragraph diff) + revert, references + "also consulted".
 
 Decisions / notes:
-- Don't declare a module-level `const URL` (or other globals) in test files: Vitest then fails with
-  "failed to find the current suite". If that error appears for every file, `npx vitest --clearCache` too.
+- If every Vitest file fails with "failed to find the current suite", the shell is in a lowercase drive path
+  (`c:\Users\...` or `/c/Users/...`): Vitest then loads itself twice. Run from `C:\Users\PC\paperyth` (capital C).
+
+### M6 — Audio (2026-12-18)
+- `POST /api/audio/script`: narrator mode is rule-based (no AI): headings become chapters, citations are spoken as
+  "according to Adeyemi, writing in 2019" the first time in a paragraph, then "as Adeyemi notes"; the commentary is read
+  where the owner placed it. Podcast mode (needs `podcast_mode` + `flag_podcast_mode`) writes **one chapter per call**
+  and caches the lines in a draft `audio_assets` row keyed by a hash of the synthesis, so replays cost nothing.
+- `GET/POST /api/audio` (list + reserve; checks `cloud_audio_mb` before the upload), `PATCH/DELETE /api/audio/[aid]`
+  (position, delete incl. the Storage file). Files go to the private `audio` bucket at `{user}/{id}.mp3`.
+- Browser: `tts.worker` (Kokoro-82M ONNX; WebGPU → WASM; MP3 via lamejs, mono 64 kbps), `kokoroBrowser` TTSEngine,
+  `PlayerEngine` (generates 3 chunks ahead, ±15 s across chunks, chapters, pitch-preserving speed, resume position in
+  localStorage), Read Aloud dialog (mode picked each time, voices, saved recordings + storage meter) and a mini-player bar.
+  On synthesis pages and paper pages.
+
+Decisions / notes:
+- `next.config.ts` aliases `onnxruntime-node`/`sharp` out of browser bundles and `kokoro-js` out of server bundles
+  (kokoro-js ships its own Transformers.js 3 with Node backends).
+- The uploaded size is the client-declared size (the browser uploads straight to Storage under RLS). Good enough for a
+  free-tier allowance; an admin can see real bucket usage in Supabase.
+- If `next build` can't reach Google Fonts (offline), it retries and fails: build with internet.

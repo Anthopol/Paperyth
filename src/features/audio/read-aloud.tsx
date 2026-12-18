@@ -1,6 +1,293 @@
 "use client";
 
-export function ReadAloud(props: { ownerType: "paper" | "synthesis"; ownerId: string; title: string; text?: string }) {
-  void props;
-  return null;
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { createPortal } from "react-dom";
+import { Download, Headphones, ListMusic, Loader2, Pause, Play, Redo2, Undo2, UploadCloud, X } from "lucide-react";
+import { toast } from "sonner";
+import { api, ApiError, hhmm } from "@/lib/browser/api";
+import { createClient } from "@/lib/supabase/client";
+import { toItems, type Chapter, type Segment } from "@/lib/audio/narration";
+import { VOICES } from "@/lib/tts/kokoro-browser";
+import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { NativeSelect } from "@/components/native-select";
+import { cn } from "@/lib/utils";
+import { PlayerEngine, type PlayerState } from "./player-engine";
+import { SavedRecordings } from "./saved-recordings";
+
+type Mode = "narrator" | "podcast";
+type OwnerType = "synthesis" | "paper";
+type Session = { engine: PlayerEngine; mode: Mode; headings: string[]; voice: string };
+
+const SPEEDS = [0.75, 1, 1.25, 1.5, 1.75, 2];
+
+const fmt = (s: number) => {
+  const t = Math.max(0, Math.round(s));
+  const h = Math.floor(t / 3600);
+  const m = Math.floor((t % 3600) / 60);
+  const sec = String(t % 60).padStart(2, "0");
+  return h ? `${h}:${String(m).padStart(2, "0")}:${sec}` : `${m}:${sec}`;
+};
+
+function quotaMessage(e: unknown) {
+  if (e instanceof ApiError && e.status === 429) {
+    const at = e.retryAfter;
+    return e.code === "quota_exhausted" ? `Free AI quota used up${at ? ` — resumes at ${hhmm(at)}` : ""}.` : e.message;
+  }
+  return (e as Error).message;
+}
+
+/** Fetches the script and feeds it to the engine (podcast: chapter by chapter). */
+async function feed(engine: PlayerEngine, ownerType: OwnerType, ownerId: string, mode: Mode, onHeadings: (h: string[]) => void, onStart: () => void) {
+  if (mode === "narrator") {
+    const r = await api<{ chapters: Chapter[]; version: string }>("/api/audio/script", { body: { ownerType, ownerId, mode } });
+    onHeadings(r.chapters.map((c) => c.heading));
+    engine.setVersion(r.version);
+    engine.append(toItems(r.chapters), true);
+    onStart();
+    return;
+  }
+  const head = await api<{ headings: string[]; chapters: (Segment[] | null)[]; version: string }>("/api/audio/script", { body: { ownerType, ownerId, mode } });
+  onHeadings(head.headings);
+  engine.setVersion(head.version);
+  let started = false;
+  for (let i = 0; i < head.headings.length; i++) {
+    let lines = head.chapters[i];
+    if (!lines) {
+      try {
+        lines = (await api<{ lines: Segment[] }>("/api/audio/script", { body: { ownerType, ownerId, mode, chapter: i } })).lines;
+      } catch (e) {
+        toast.error(`${quotaMessage(e)} The podcast stops after chapter ${i}.`);
+        break;
+      }
+    }
+    const items = toItems([{ heading: head.headings[i], segments: lines }]).map((it) => ({ ...it, chapter: i }));
+    engine.append(items, i === head.headings.length - 1);
+    if (!started) {
+      started = true;
+      onStart();
+    }
+  }
+  engine.finishScript();
+}
+
+function MiniPlayer({ session, title, onClose, ownerType, ownerId, onSaved }: { session: Session; title: string; onClose: () => void; ownerType: OwnerType; ownerId: string; onSaved: () => void }) {
+  const { engine, headings } = session;
+  const s: PlayerState = useSyncExternalStore(engine.subscribe, engine.getState, engine.getState);
+  const [busy, setBusy] = useState<string | null>(null);
+
+  async function render(kind: "download" | "cloud") {
+    setBusy("Preparing audio…");
+    try {
+      const out = await engine.renderMp3((d, t) => setBusy(`Generating ${d}/${t}…`));
+      setBusy("Encoding MP3…");
+      const blob = new Blob([out.bytes.slice().buffer as ArrayBuffer], { type: "audio/mpeg" });
+      if (kind === "download") {
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(blob);
+        a.download = `${title.slice(0, 80).replace(/[^\w\- ]+/g, "").trim() || "paperyth"} (${session.mode}).mp3`;
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(a.href), 10_000);
+      } else {
+        setBusy("Uploading…");
+        const r = await api<{ asset: { id: string }; uploadPath: string }>("/api/audio", {
+          body: { ownerType, ownerId, mode: session.mode, voice: session.voice, size_bytes: blob.size, duration_s: Math.round(out.duration), chapters: headings.map((h, i) => ({ heading: h, start: out.starts[i] ?? 0 })) },
+        });
+        const { error } = await createClient().storage.from("audio").upload(r.uploadPath, blob, { contentType: "audio/mpeg", upsert: true });
+        if (error) {
+          await api(`/api/audio/${r.asset.id}`, { method: "DELETE" }).catch(() => undefined);
+          throw new Error(`Upload failed: ${error.message}`);
+        }
+        toast.success("Saved to your cloud audio");
+        onSaved();
+      }
+    } catch (e) {
+      toast.error((e as Error).message);
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  const playing = s.status === "playing";
+  const waiting = s.status === "loading" || s.status === "buffering";
+  return (
+    <div role="region" aria-label="Audio player" className="fixed inset-x-0 bottom-0 z-40 border-t bg-background/95 shadow-[0_-4px_16px_rgba(0,0,0,0.08)] backdrop-blur supports-[backdrop-filter]:bg-background/80">
+      <div className="mx-auto flex max-w-5xl flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2 md:px-6">
+        <div className="flex items-center gap-1">
+          <Button size="icon-sm" variant="ghost" aria-label="Back 15 seconds" onClick={() => engine.seek(-15)} disabled={!s.ready}>
+            <Undo2 />
+          </Button>
+          <Button size="icon" aria-label={playing ? "Pause" : "Play"} onClick={() => engine.toggle()} disabled={s.status === "error"}>
+            {waiting ? <Loader2 className="animate-spin" /> : playing ? <Pause /> : <Play />}
+          </Button>
+          <Button size="icon-sm" variant="ghost" aria-label="Forward 15 seconds" onClick={() => engine.seek(15)} disabled={!s.ready}>
+            <Redo2 />
+          </Button>
+        </div>
+        <div className="min-w-0 flex-1">
+          <p className="truncate font-serif text-sm">{headings[s.chapter] ?? title}</p>
+          <p className="meta truncate" aria-live="polite">
+            {s.status === "loading"
+              ? `loading voice model${s.modelPct !== null && s.modelPct < 100 ? ` · ${Math.round(s.modelPct)}%` : ""}…`
+              : s.status === "buffering"
+                ? "generating speech…"
+                : s.status === "error"
+                  ? s.error
+                  : `${session.mode === "podcast" ? "podcast" : "narrator"} · ch ${s.chapter + 1}/${headings.length} · ${fmt(s.position)} / ${fmt(s.known)}${s.scriptDone && s.ready >= s.items ? "" : "+"}${s.device ? ` · ${s.device}` : ""}`}
+          </p>
+          <div className="mt-1 h-0.5 w-full overflow-hidden rounded bg-muted" aria-hidden>
+            <div className="h-full bg-cite transition-[width]" style={{ width: `${s.known ? Math.min(100, (s.position / s.known) * 100) : 0}%` }} />
+          </div>
+        </div>
+        <div className="flex items-center gap-1">
+          <NativeSelect aria-label="Speed" className="h-7 w-20 font-mono text-xs" value={s.speed} onChange={(e) => engine.setSpeed(Number(e.target.value))}>
+            {SPEEDS.map((v) => (
+              <option key={v} value={v}>
+                {v}×
+              </option>
+            ))}
+          </NativeSelect>
+          <Popover>
+            <PopoverTrigger render={<Button size="icon-sm" variant="ghost" aria-label="Chapters" />}>
+              <ListMusic />
+            </PopoverTrigger>
+            <PopoverContent align="end" className="max-h-80 w-72 overflow-y-auto p-1">
+              <p className="kicker px-2 py-1">Chapters</p>
+              {headings.map((h, i) => (
+                <button key={i} type="button" className={cn("block w-full truncate rounded px-2 py-1.5 text-left font-serif text-sm hover:bg-muted", i === s.chapter && "text-cite")} onClick={() => engine.jumpChapter(i)}>
+                  <span className="meta mr-2">{String(i + 1).padStart(2, "0")}</span>
+                  {h}
+                </button>
+              ))}
+            </PopoverContent>
+          </Popover>
+          <Button size="icon-sm" variant="ghost" aria-label="Download MP3" title="Download MP3" disabled={!!busy || s.status === "loading"} onClick={() => render("download")}>
+            <Download />
+          </Button>
+          <Button size="icon-sm" variant="ghost" aria-label="Save to cloud" title="Save MP3 to your cloud audio" disabled={!!busy || s.status === "loading"} onClick={() => render("cloud")}>
+            <UploadCloud />
+          </Button>
+          <Button size="icon-sm" variant="ghost" aria-label="Close player" onClick={onClose}>
+            <X />
+          </Button>
+        </div>
+        {busy && <p className="meta w-full">{busy} keep this tab open.</p>}
+      </div>
+    </div>
+  );
+}
+
+/** Read Aloud: pick a mode each time, then listen. Speech is generated on this device. */
+export function ReadAloud({ ownerType, ownerId, title }: { ownerType: OwnerType; ownerId: string; title: string }) {
+  const [open, setOpen] = useState(false);
+  const [mode, setMode] = useState<Mode>("narrator");
+  const [voiceA, setVoiceA] = useState("af_heart");
+  const [voiceB, setVoiceB] = useState("am_michael");
+  const [session, setSession] = useState<Session | null>(null);
+  const [savedKey, setSavedKey] = useState(0);
+  const sessionRef = useRef<Session | null>(null);
+
+  useEffect(() => () => sessionRef.current?.engine.dispose(), []);
+  // keep the end of the page reachable above the player bar
+  useEffect(() => {
+    if (!session) return;
+    document.body.style.paddingBottom = "5rem";
+    return () => {
+      document.body.style.paddingBottom = "";
+    };
+  }, [session]);
+
+  function close() {
+    sessionRef.current?.engine.dispose();
+    sessionRef.current = null;
+    setSession(null);
+  }
+
+  function begin() {
+    close();
+    const voices = { A: voiceA, B: mode === "podcast" ? voiceB : voiceA };
+    const engine = new PlayerEngine({ voices, chapterCount: 0, storageKey: `paperyth:listen:${ownerId}:${mode}` });
+    const s: Session = { engine, mode, headings: [], voice: mode === "podcast" ? `${voiceA}+${voiceB}` : voiceA };
+    sessionRef.current = s;
+    setSession(s);
+    setOpen(false);
+    feed(
+      engine,
+      ownerType,
+      ownerId,
+      mode,
+      (headings) => {
+        s.headings = headings;
+        engine.setChapterCount(headings.length);
+        setSession({ ...s });
+      },
+      () => void engine.start(),
+    ).catch((e) => {
+      toast.error(quotaMessage(e));
+      close();
+    });
+  }
+
+  return (
+    <>
+      <Button variant="outline" size="sm" onClick={() => setOpen(true)}>
+        <Headphones /> Listen
+      </Button>
+      <Dialog open={open} onOpenChange={setOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Listen</DialogTitle>
+            <DialogDescription>Speech is generated on this device. The first time, the voice model (about 90 MB) downloads once.</DialogDescription>
+          </DialogHeader>
+          <fieldset className="grid grid-cols-2 gap-2">
+            <legend className="sr-only">Mode</legend>
+            {(
+              [
+                ["narrator", "One narrator", "Reads the text, citations spoken naturally."],
+                ["podcast", "Two-host podcast", "Two voices discuss the findings (uses AI)."],
+              ] as const
+            ).map(([m, label, desc]) => (
+              <label key={m} className={cn("cursor-pointer rounded-md border p-3 text-sm has-[:checked]:border-cite has-[:checked]:bg-cite/5", "has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring")}>
+                <input type="radio" name="mode" value={m} checked={mode === m} onChange={() => setMode(m)} className="sr-only" />
+                <span className="block font-medium">{label}</span>
+                <span className="mt-1 block text-xs text-muted-foreground">{desc}</span>
+              </label>
+            ))}
+          </fieldset>
+          <div className="grid gap-2 sm:grid-cols-2">
+            <label className="space-y-1 text-sm">
+              <span className="meta">{mode === "podcast" ? "Host A" : "Voice"}</span>
+              <NativeSelect value={voiceA} onChange={(e) => setVoiceA(e.target.value)}>
+                {VOICES.map((v) => (
+                  <option key={v.id} value={v.id}>
+                    {v.label}
+                  </option>
+                ))}
+              </NativeSelect>
+            </label>
+            {mode === "podcast" && (
+              <label className="space-y-1 text-sm">
+                <span className="meta">Host B</span>
+                <NativeSelect value={voiceB} onChange={(e) => setVoiceB(e.target.value)}>
+                  {VOICES.map((v) => (
+                    <option key={v.id} value={v.id}>
+                      {v.label}
+                    </option>
+                  ))}
+                </NativeSelect>
+              </label>
+            )}
+          </div>
+          <Button onClick={begin}>
+            <Play /> Start listening
+          </Button>
+          <SavedRecordings key={savedKey} ownerType={ownerType} ownerId={ownerId} />
+        </DialogContent>
+      </Dialog>
+      {session &&
+        typeof document !== "undefined" &&
+        createPortal(<MiniPlayer session={session} title={title} ownerType={ownerType} ownerId={ownerId} onClose={close} onSaved={() => setSavedKey((k) => k + 1)} />, document.body)}
+    </>
+  );
 }

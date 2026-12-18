@@ -1,6 +1,6 @@
 export function SetupNotice() {
   return (
-    <main className="mx-auto max-w-xl px-6 py-24">
+    <main id="main" className="mx-auto max-w-xl px-6 py-24">
       <p className="kicker">setup required</p>
       <h1 className="mt-2 font-serif text-3xl">Paperyth isn&apos;t connected to Supabase yet</h1>
       <p className="mt-4 text-muted-foreground">

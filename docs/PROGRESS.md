@@ -7,17 +7,17 @@ Claude Code: update this file at the end of every milestone.
 | M0 Foundation | done | 2026-12-18 |
 | M1 Discovery | done | 2026-12-18 |
 | M2 Curate | done | 2026-12-18 |
-| M3 Paper notes + pages | not started | |
-| M4 Synthesis | not started | |
-| M5 Ownership | not started | |
-| M6 Audio | not started | |
-| M7 Voice input | not started | |
-| M8 Quiz | not started | |
-| M9 Library + map | not started | |
-| M10 Sharing + PDF | not started | |
-| M11 Admin panel | not started | |
-| M12 Payments (off by default) | not started | |
-| M13 Polish | not started | |
+| M3 Paper notes + pages | done | 2026-12-18 |
+| M4 Synthesis | done | 2026-12-18 |
+| M5 Ownership | done | 2026-12-18 |
+| M6 Audio | done | 2026-12-18 |
+| M7 Voice input | done | 2026-12-18 |
+| M8 Quiz | done | 2026-12-18 |
+| M9 Library + map | done | 2026-12-18 |
+| M10 Sharing + PDF | done | 2026-12-18 |
+| M11 Admin panel | done | 2026-12-18 |
+| M12 Payments (off by default) | done | 2026-12-18 |
+| M13 Polish | done | 2026-12-18 |
 
 ## Log
 
@@ -199,3 +199,36 @@ How to check (Paystack **test** keys only):
    `4084 0840 8408 4081`, CVV `408`, any future expiry, PIN `0000`, OTP `123456`.
 3. You land on `/settings/billing/callback` → "You're all set". Settings → Billing shows Pro and the payment.
 4. Turn the switch off → `/pricing` and `/settings/billing` are 404 and the Billing tab disappears.
+
+### M13 — Polish (2026-12-18)
+- PWA: `src/app/manifest.ts` (served at `/manifest.webmanifest`, standalone, shortcuts), icons in `public/icons/`
+  (made by `node scripts/make-icons.mjs`: 192, 512, maskable 512, apple-touch, favicon, SVG).
+- `public/sw.js` (registered in production only):
+  - Precaches `/offline` and the icons.
+  - Pages: network first, falling back to the last copy you opened, then `/offline`.
+  - Your research/synthesis/paper/library/quiz/audio API reads: network first with an offline copy, so an opened synthesis
+    reads offline.
+  - Build files: cache first.
+  - Saved recordings: cached by path (signed tokens ignored).
+  - Never caches auth, admin, billing, STT, `me` or waitlist, nor redirects.
+  - Sign-out sends `Clear-Site-Data: "cache"`, which wipes the offline copies on that device.
+- `/offline`, `not-found`, `error`, `global-error` and a loading skeleton for signed-in pages.
+- Settings → Usage: meters for every counter against your limits, with reset times; saved-audio storage meter; today's AI
+  calls per provider; a "See plans" link only while payments are on.
+- Accessibility:
+  - A "Skip to content" link is the first tab stop on every page, and every page has a `#main` landmark.
+  - Meters use `role="meter"`.
+  - Pricing radios are labelled.
+- Optional semantic search:
+  - With `flag_semantic_search` on, the library search also shows "close in meaning" papers.
+  - The query is embedded on the device with the same model used for ranking, then matched with pgvector
+    (`match_my_papers`, owner-scoped).
+  - No AI quota is used.
+- Upgrade prompts: limit errors offer "See plans" (toast action / link) only while payments are on.
+- Tests: `tests/polish.test.ts` (semantic route, manifest + icons exist, SW never caches private APIs, sign-out cache
+  wipe). Playwright: `e2e/public.spec.ts` (home, skip link, offline, manifest/icons/SW, pricing 404, webhook refuses
+  unsigned calls; the signed-out redirect/401/404/admin checks run once Supabase keys are set) and
+  `e2e/happy-path.spec.ts` (idea → cited synthesis → library, usage, security; runs with a saved signed-in session, see
+  the file header). CI now also builds and runs the public e2e suite.
+- Verified locally: typecheck, lint, 215 unit/route tests, webpack production build, 12 public e2e checks passed (10
+  skipped until Supabase keys exist).

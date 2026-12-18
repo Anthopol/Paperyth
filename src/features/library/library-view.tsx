@@ -12,6 +12,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { PageHeader } from "@/components/page-header";
 import { cn } from "@/lib/utils";
 import { TagEditor } from "./tag-editor";
+import { SemanticMatches } from "./semantic-matches";
 
 type Item = { id: string; title: string; topic: string; tags: string[]; status: string; created_at: string; last_opened_at: string | null; papers: number; visibility: string; word_count: number | null; headline: string | null };
 type Data = { items: Item[]; tags: { tag: string; count: number }[] };
@@ -31,7 +32,7 @@ function SortHead({ s, cur, dir, onSort, children, className }: { s: Sort; cur: 
   );
 }
 
-export function LibraryView() {
+export function LibraryView({ semantic = false }: { semantic?: boolean }) {
   const router = useRouter();
   const params = useSearchParams();
   const tag = params.get("tag") ?? "";
@@ -110,6 +111,8 @@ export function LibraryView() {
           ))}
         </div>
       )}
+
+      {semantic && <SemanticMatches query={debounced} />}
 
       {error && (
         <p className="flex items-center gap-2 text-sm text-destructive">

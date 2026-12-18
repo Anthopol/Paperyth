@@ -24,7 +24,7 @@ export default function MfaPage() {
       <header className="flex h-12 items-center px-4">
         <Logo href="/" />
       </header>
-      <main className="flex flex-1 items-center justify-center px-4">
+      <main id="main" className="flex flex-1 items-center justify-center px-4">
         <div className="w-full max-w-sm rounded-lg border bg-card p-6">
           <p className="kicker">second check</p>
           <h1 className="mt-1 mb-5 font-serif text-2xl">Verify it&apos;s you</h1>

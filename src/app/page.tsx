@@ -13,7 +13,7 @@ export default async function Home() {
         <Logo href="/" />
         <ThemeToggle />
       </header>
-      <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col justify-center px-6 py-16">
+      <main id="main" className="mx-auto flex w-full max-w-3xl flex-1 flex-col justify-center px-6 py-16">
         <p className="kicker">a research instrument for art scholarship</p>
         <h1 className="mt-3 font-serif text-4xl leading-tight md:text-5xl">
           From a research idea to a long, cited synthesis of real papers.

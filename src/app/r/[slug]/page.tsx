@@ -75,7 +75,7 @@ export default async function PublicSynthesisPage({ params }: Props) {
           <span className="meta">public synthesis</span>
         </div>
       </header>
-      <article className="mx-auto max-w-3xl space-y-8 px-4 py-8 md:py-12">
+      <article id="main" className="mx-auto max-w-3xl space-y-8 px-4 py-8 md:py-12">
         <header className="space-y-3">
           <p className="kicker flex flex-wrap gap-x-3">
             <span>{p.level}</span>

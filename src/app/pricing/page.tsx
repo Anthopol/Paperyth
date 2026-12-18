@@ -28,7 +28,7 @@ export default async function PricingPage() {
           {uid ? "billing" : "sign in"}
         </Link>
       </header>
-      <main className="mx-auto max-w-5xl space-y-6 px-4 py-10">
+      <main id="main" className="mx-auto max-w-5xl space-y-6 px-4 py-10">
         <div>
           <p className="kicker">plans</p>
           <h1 className="mt-1 font-serif text-3xl md:text-4xl">More research, more listening</h1>

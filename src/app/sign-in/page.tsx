@@ -27,7 +27,7 @@ export default async function SignInPage({ searchParams }: { searchParams: Promi
         <Logo href="/" />
         <ThemeToggle />
       </header>
-      <main className="flex flex-1 items-center justify-center px-4 py-10">
+      <main id="main" className="flex flex-1 items-center justify-center px-4 py-10">
         <div className="w-full max-w-sm rounded-lg border bg-card p-6 shadow-sm">
           <p className="kicker">sign in</p>
           <h1 className="mt-1 font-serif text-2xl">Welcome to Paperyth</h1>

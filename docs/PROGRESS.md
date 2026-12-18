@@ -19,6 +19,281 @@ Claude Code: update this file at the end of every milestone.
 | M12 Payments (off by default) | done | 2026-12-18 |
 | M13 Polish | done | 2026-12-18 |
 
+## Manual setup
+
+Everything below is free. Do it in this order. Dashboard menu names move around now and then; if one has moved,
+look for the closest match. Nothing here needs a card except Paystack (step 12), and that's only for real payments later.
+
+### 0. What you'll end up with
+
+| Where | What goes there |
+|---|---|
+| `.env.local` (your machine, never committed) | all env vars in step 7 |
+| Vercel → Project → Settings → Environment Variables | the same env vars, with the production `NEXT_PUBLIC_APP_URL` |
+| Supabase dashboard | migration, auth URLs, Google provider, MFA, custom SMTP |
+| Google Cloud console | OAuth client for "Sign in with Google" |
+| GitHub → repo → Settings → Secrets and variables → Actions | `APP_URL`, `KEEPALIVE_SECRET` |
+| Paystack dashboard (later) | test keys, webhook URL, plans |
+
+### 1. Your machine
+
+1. Node.js 22 (LTS) and Git.
+2. In the project folder: `npm ci`.
+3. Windows notes (this machine):
+   - Run Vitest from the path with a **capital C**: in Git Bash use `cd /C/Users/PC/paperyth`. A lowercase `c:` or
+     `/c/` path makes Vitest load twice and fail with "failed to find the current suite".
+   - `npm run build` (Turbopack) runs out of memory on this machine. Use
+     `NODE_OPTIONS=--max-old-space-size=2048 npm run build:webpack` locally. Vercel's normal build works.
+   - The build downloads Google Fonts, so it needs internet.
+
+### 2. Make two random secrets
+
+Run this twice and keep both outputs:
+
+```
+node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
+```
+
+- First one → `KEEPALIVE_SECRET`. It protects the keep-alive ping and the daily billing sweep.
+- Second one → `CODE_SECRET`. It's the pepper for hashing admin email codes and recovery codes. Never change it after
+  admins have made recovery codes, or those codes stop working.
+
+### 3. Supabase (database, auth, storage)
+
+1. Go to https://supabase.com, create a free project and pick the region closest to your users. Save the database password.
+2. **API keys** (Project Settings → API / API Keys):
+   - Project URL → `NEXT_PUBLIC_SUPABASE_URL`
+   - `anon` / publishable key → `NEXT_PUBLIC_SUPABASE_ANON_KEY` (safe in the browser; RLS protects data)
+   - `service_role` / secret key → `SUPABASE_SERVICE_ROLE_KEY` (**server only**. Never put it in a `NEXT_PUBLIC_` variable.)
+3. **Run the migration.** Use either of these:
+   - SQL Editor → New query → paste all of `supabase/migrations/0001_init.sql` → Run.
+   - Or the CLI: `npx supabase login`, `npx supabase link --project-ref <your-ref>`, `npx supabase db push`.
+
+   The migration turns on the `vector` (pgvector) and `pgcrypto` extensions itself. If it fails on `create extension`,
+   go to Database → Extensions, enable **vector**, and run it again. It also creates the private `audio` storage bucket,
+   every table, the RLS policies, the RPC functions, the Free plan, the default settings and the three free AI provider rows.
+4. **Check it worked:**
+   - Table Editor lists `profiles`, `collections`, `syntheses`, `papers`, `paper_notes` and the rest.
+   - Storage shows a bucket called `audio` that is **not** public.
+   - SQL Editor → run `select tablename from pg_tables where schemaname = 'public' and not rowsecurity;` → it must
+     return **0 rows**. Every table has RLS on.
+5. **Auth → URL Configuration:**
+   - Site URL: `http://localhost:3000` for now. Change it to your Vercel URL in step 9.
+   - Redirect URLs: add both `http://localhost:3000/auth/callback` and `https://<your-app>.vercel.app/auth/callback`.
+6. **Auth → Providers → Email:** leave it enabled. This gives magic-link sign-in. "Confirm email" can stay on.
+7. **Auth → Providers → Google:** turn it on and paste the Client ID and Client Secret from step 4. The callback URL
+   this page shows (`https://<project-ref>.supabase.co/auth/v1/callback`) is what you give Google.
+8. **Auth → Multi-Factor (MFA):**
+   - Enable **TOTP (authenticator app)**, for both enroll and verify.
+   - Enable **WebAuthn / passkeys** as a second factor, if your dashboard offers it.
+
+   Admins need one of these to open `/admin`. TOTP is the reliable one; passkeys as a factor are still marked
+   experimental by Supabase.
+9. **Passkey sign-in** (first factor, Supabase beta):
+   - If the dashboard has a Passkeys / WebAuthn sign-in setting, turn it on.
+   - Set the relying party ID to the host only: `localhost` while developing, `<your-app>.vercel.app` in production.
+   - Allowed origins: `http://localhost:3000` and `https://<your-app>.vercel.app`.
+   - If your project doesn't offer passkey sign-in yet, open Admin → Settings & flags and switch **Passkey sign-in**
+     off. Magic link and Google keep working.
+   - Passkeys are tied to the domain. If you move to a custom domain later, users have to register them again.
+10. **Auth → SMTP Settings (custom SMTP):** Supabase's built-in mailer only sends a few emails an hour, so use the Gmail
+    account from step 5:
+    - Host `smtp.gmail.com`, port `465`
+    - Username: the Gmail address
+    - Password: the 16-character App Password
+    - Sender email: the same Gmail address
+    - Sender name: `Paperyth`
+
+    Then open Auth → Rate Limits and raise "emails sent per hour" to something like 30.
+11. Optional: Auth → Email Templates. The default magic-link template works as it is.
+12. Free-plan facts:
+    - The project pauses after 7 days with no activity. The "Keep Supabase awake" GitHub Action (step 10) prevents that.
+    - Storage is 1 GB. The per-user `cloud_audio_mb` limit and the storage meter keep audio in check.
+
+### 4. Google sign-in (free)
+
+1. Open https://console.cloud.google.com and create a project called "Paperyth".
+2. APIs & Services → OAuth consent screen (also called "Google Auth Platform → Branding/Audience"):
+   - User type: External.
+   - App name: Paperyth. Add your support email and developer contact.
+   - Scopes: only the defaults (`openid`, `email`, `profile`). These are non-sensitive, so Google doesn't need to review the app.
+   - Publish the app ("In production"). Otherwise only the test users you list can sign in.
+3. Credentials → Create credentials → OAuth client ID → Web application:
+   - Authorized JavaScript origins: `http://localhost:3000` and `https://<your-app>.vercel.app`
+   - Authorized redirect URIs: `https://<project-ref>.supabase.co/auth/v1/callback`, copied exactly from Supabase.
+4. Copy the Client ID and Client Secret into **Supabase** → Auth → Providers → Google. They are **not** app env vars.
+
+### 5. Email (Gmail App Password, free)
+
+1. Create a dedicated Gmail account (for example `paperyth.app@gmail.com`).
+2. Turn on 2-Step Verification for it (myaccount.google.com → Security).
+3. Go to https://myaccount.google.com/apppasswords, create an app password named "Paperyth", and copy the 16 characters
+   **without spaces**.
+4. Put the address in `SMTP_USER` and the App Password in `SMTP_PASS`. Leave `SMTP_HOST=smtp.gmail.com` and `SMTP_PORT=465`.
+5. Use the same credentials in Supabase custom SMTP (step 3.10).
+6. The app sends its own emails through these settings: invites, admin email codes, admin security notices, moderation
+   notices and payment receipts. Each send is logged in the `email_log` table. Gmail allows roughly 500 emails a day.
+
+### 6. Paper sources and AI keys (all free)
+
+| Env var | Where to get it |
+|---|---|
+| `OPENALEX_API_KEY` | https://openalex.org: create an account, then Settings → API key. |
+| `CORE_API_KEY` | https://core.ac.uk/services/api: register and the key arrives by email. |
+| `GROQ_API_KEY` | https://console.groq.com → API Keys. |
+| `GROQ_MODEL` | console.groq.com → Models: copy the ID of a current large instruct/chat model. Not hard-coded on purpose. |
+| `GROQ_WHISPER_MODEL` | Defaults to `whisper-large-v3-turbo`. Check that it's still on the Groq models page. Used for voice-input fallback. |
+| `GEMINI_API_KEY` | https://aistudio.google.com → Get API key. |
+| `GEMINI_MODEL` | The ID of a current free-tier "Flash" model from the AI Studio model list. |
+| `OPENROUTER_API_KEY` | https://openrouter.ai → Keys. |
+| `OPENROUTER_MODELS` | Comma-separated model IDs that end in `:free`, best first, from https://openrouter.ai/models (filter: free). |
+
+- Set at least one LLM provider. With all three, the router falls back on 429/5xx and the free quota goes further.
+- Each provider's model can also be changed per row later in Admin → AI providers, with no redeploy.
+- Leave `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `ANTHROPIC_MODEL` and `OPENAI_MODEL` empty. Paid adapters aren't
+  written (CLAUDE.md: only when you ask).
+- The seeded per-provider limits (requests/minute, requests/day, tokens/minute) are estimates. Compare them with each
+  console's current free-tier limits and edit them in Admin → AI providers.
+
+### 7. `.env.local`, every variable
+
+Copy `.env.example` to `.env.local` and fill it in:
+
+| Variable | Required | Browser-visible | Value |
+|---|---|---|---|
+| `NEXT_PUBLIC_APP_URL` | yes | yes | `http://localhost:3000` locally; `https://<your-app>.vercel.app` on Vercel (no trailing slash). Used for links in emails, Paystack callbacks and OG tags. |
+| `KEEPALIVE_SECRET` | yes | no | Step 2. Must match the GitHub secret. |
+| `CODE_SECRET` | yes | no | Step 2. Falls back to the service key if empty, but set it. |
+| `NEXT_PUBLIC_SUPABASE_URL` | yes | yes | Step 3.2 |
+| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | yes | yes | Step 3.2 |
+| `SUPABASE_SERVICE_ROLE_KEY` | yes | **no** | Step 3.2. Server only. |
+| `OPENALEX_API_KEY` | yes | no | Step 6 |
+| `CORE_API_KEY` | recommended | no | Step 6. Without it, there's no CORE full text and ranking leans on abstracts. |
+| `GROQ_API_KEY`, `GROQ_MODEL` | at least one LLM | no | Step 6 |
+| `GROQ_WHISPER_MODEL` | no | no | Default `whisper-large-v3-turbo` |
+| `GEMINI_API_KEY`, `GEMINI_MODEL` | at least one LLM | no | Step 6 |
+| `OPENROUTER_API_KEY`, `OPENROUTER_MODELS` | at least one LLM | no | Step 6 |
+| `ANTHROPIC_API_KEY`, `OPENAI_API_KEY` (+ `_MODEL`) | no | no | Leave empty |
+| `PAYSTACK_SECRET_KEY` | only for payments | **no** | Step 12. Test key `sk_test_…` until you go live. |
+| `NEXT_PUBLIC_PAYSTACK_PUBLIC_KEY` | no | yes | Optional and currently unused (checkout is Paystack's hosted page). |
+| `SMTP_HOST`, `SMTP_PORT` | yes (defaults fine) | no | `smtp.gmail.com`, `465` |
+| `SMTP_USER`, `SMTP_PASS` | yes | no | Step 5 |
+| `EMAIL_FROM_NAME` | no | no | `Paperyth` |
+| `ADMIN_BOOTSTRAP_EMAIL` | yes | no | Your own email. It becomes admin on first sign-in and gets past invite-only. |
+
+`.env.local` is in `.gitignore`. Never commit it.
+
+### 8. First run (local)
+
+1. `npm run dev`, then open http://localhost:3000.
+2. Sign in with `ADMIN_BOOTSTRAP_EMAIL` (magic link or Google). That account becomes **admin**.
+3. Open http://localhost:3000/admin. The setup wizard appears:
+   1. Add a passkey.
+   2. Add an authenticator app (scan the QR code with Google Authenticator, 1Password, Authy or similar).
+   3. Create **recovery codes**, then download them and keep them offline. They're shown only once.
+4. In Admin → AI providers, press **Test call** on each provider. Each should answer "OK". Fix any model ID that fails.
+5. Invite-only is **on** by default. Invite people from Admin → Invites, or switch it off in Admin → Settings & flags.
+6. Try the main flow: New research → the plan auto-continues → curate → Write synthesis → Listen / Quiz / Share / PDF.
+   The first Listen and the first ranking download the on-device models (about 90 MB for the voice and about 25 MB for
+   embeddings). The browser caches them after that.
+
+### 9. Deploy on Vercel (Hobby, free)
+
+1. Create an empty GitHub repository, then push the local commits. They are all local right now:
+   ```
+   git remote add origin https://github.com/<you>/paperyth.git
+   git push -u origin main
+   ```
+2. In Vercel: Add New → Project → import the repo. Framework: Next.js. Keep the default build command
+   (`npm run build`). Node 22.
+3. Project → Settings → Environment Variables: add **every** variable from step 7 (Production, and Preview if you
+   want previews to work). Set `NEXT_PUBLIC_APP_URL=https://<your-app>.vercel.app`. `NEXT_PUBLIC_*` values are built
+   into the bundle, so **redeploy** after changing them.
+4. After the first deploy, update these four places with the real URL:
+   - Supabase Site URL, and its Redirect URLs (step 3.5).
+   - Google OAuth origins (step 4.3).
+   - The passkey relying party ID and origins (step 3.9).
+   - The GitHub `APP_URL` secret (step 10).
+5. Limits to know:
+   - Vercel Hobby request bodies max out at about 4.5 MB. Voice uploads are capped at 4 MB for that reason.
+   - Every API route is a short step; the browser runs the pipeline.
+6. **Important before charging money:** Vercel Hobby is for non-commercial use. Turning payments on makes the app
+   commercial, and Vercel's terms then expect a paid plan (Pro) or a different free host. That's a budget decision for
+   you, so it isn't done here.
+
+### 10. GitHub Actions secrets
+
+Repo → Settings → Secrets and variables → Actions → New repository secret:
+
+| Secret | Value |
+|---|---|
+| `APP_URL` | `https://<your-app>.vercel.app` (no trailing slash) |
+| `KEEPALIVE_SECRET` | Same value as in Vercel |
+
+Workflows that use them:
+- **CI** (`ci.yml`, every push and PR): typecheck, lint, unit tests, then a build plus the public Playwright suite.
+  It needs no secrets.
+- **Keep Supabase awake** (`keepalive.yml`, every 3 days): pings `/api/health` with the secret.
+- **Billing sweep** (`billing-sweep.yml`, daily): `POST /api/billing/sweep` moves lapsed paid plans back to Free. It's
+  harmless while payments are off.
+
+You can run any of them by hand from the Actions tab (workflow_dispatch). On a private repo, GitHub's free tier gives
+2,000 Action minutes a month, which is plenty for this.
+
+### 11. RLS and security smoke test (do this once after deploy)
+
+1. In SQL Editor, `select tablename from pg_tables where schemaname='public' and not rowsecurity;` should return 0 rows.
+2. Use two accounts. In a private window, sign in as user B (invite them first):
+   - Open user A's research URL (`/research/<A's id>`). B gets a 404 / "not found".
+   - `/api/research/<A's id>` returns 404 for B.
+   - B's Library doesn't show A's research, and B's Knowledge map doesn't show A's papers.
+3. Publish one of A's syntheses (Share → Make public). Open `/r/<slug>` signed out: it loads. Make it private again:
+   it returns 404.
+4. As B, open `/admin`: 404. As admin on a new device without your second factor: the verify screen appears and no
+   admin data loads.
+5. Check that the service key never reaches the browser. After a local build, run in Git Bash:
+   `grep -rl "$(grep SUPABASE_SERVICE_ROLE_KEY .env.local | cut -d= -f2)" .next/static && echo LEAK || echo ok`.
+   It must print `ok`.
+6. In Admin → Audit log, every admin change you made shows up.
+
+### 12. Paystack (built and switched off; only when you decide to charge)
+
+1. Create a Paystack account. There's no monthly fee; it charges per successful transaction. Stay in **Test mode**.
+2. Settings → API Keys & Webhooks:
+   - Test Secret Key `sk_test_…` → `PAYSTACK_SECRET_KEY`, in Vercel (server only) and `.env.local`.
+   - Test Webhook URL: `https://<your-app>.vercel.app/api/billing/webhook/paystack`. Admin → Payments shows this URL too.
+   - The callback URL needs no dashboard setting. The app sends `/settings/billing/callback` with each checkout.
+3. Products → Plans → create, for example, "Pro monthly" (amount, interval Monthly, currency NGN) and copy its plan
+   code `PLN_…`.
+4. In Paperyth, Admin → Plans & pricing:
+   - Create a plan (for example `pro`) and set its entitlements.
+   - Mark it public.
+   - Add a price with gateway `paystack`, the same amount and currency, interval `month`, and paste the `PLN_…` code.
+5. Admin → Payments → turn the **master switch** on. `/pricing` and Settings → Billing appear.
+6. Test with Paystack's test card: `4084 0840 8408 4081`, CVV `408`, any future expiry, PIN `0000`, OTP `123456`. You
+   return to the callback page, then Settings → Billing shows the plan, and Admin → Payments shows the events.
+7. Going live:
+   - Complete Paystack's business verification.
+   - Swap to `sk_live_…` and set the **Live** webhook URL.
+   - Recreate the plans in live mode and update the price codes.
+   - Settle the Vercel commercial-use point in step 9.6.
+8. While the switch is off, pricing, checkout and billing pages are 404. Webhooks keep working so that no payment
+   already made is ever lost.
+
+### 13. Optional
+
+- **Signed-in Playwright run:**
+  1. `npx playwright codegen --save-storage=e2e/.auth/user.json http://localhost:3000/sign-in`
+  2. Sign in, then close the window.
+  3. Run `E2E_STORAGE_STATE=e2e/.auth/user.json npm run test:e2e`. This uses one research from today's allowance.
+     `e2e/.auth/` is git-ignored.
+- **Icons:** edit `scripts/make-icons.mjs` and run `node scripts/make-icons.mjs` to restyle the app icon.
+- **Custom domain later:**
+  - Add it in Vercel.
+  - Update `NEXT_PUBLIC_APP_URL`, the Supabase URLs, the Google origins, the passkey RP ID, the GitHub `APP_URL` and
+    the Paystack webhook.
+  - Users re-register their passkeys.
+
 ## Log
 
 ### M0 — Foundation (2026-12-18)

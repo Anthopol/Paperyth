@@ -1,0 +1,22 @@
+name: Keep Supabase awake
+
+# Supabase Free pauses a project after 7 days without activity.
+# Needs repo secrets APP_URL (e.g. https://paperyth.vercel.app) and KEEPALIVE_SECRET.
+on:
+  schedule:
+    - cron: "17 6 */3 * *"
+  workflow_dispatch:
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ping /api/health
+        env:
+          APP_URL: ${{ secrets.APP_URL }}
+          KEEPALIVE_SECRET: ${{ secrets.KEEPALIVE_SECRET }}
+        run: |
+          if [ -z "$APP_URL" ]; then echo "APP_URL secret not set"; exit 0; fi
+          curl --fail --silent --show-error --max-time 30 \
+            -H "x-keepalive-secret: $KEEPALIVE_SECRET" \
+            "$APP_URL/api/health"

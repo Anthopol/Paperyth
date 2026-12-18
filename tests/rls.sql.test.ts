@@ -35,6 +35,14 @@ describe("row level security", () => {
     expect(policiesFor("syntheses").join(" ")).toContain("user_id = auth.uid()");
   });
 
+  it("runs library search and the map's similarity query as the caller (RLS applies)", () => {
+    for (const fn of ["search_library", "similar_paper_pairs", "match_my_papers"]) {
+      const body = sql.slice(sql.indexOf(`function public.${fn}`));
+      expect(body.slice(0, 400), fn).toContain("security invoker");
+    }
+    expect(policiesFor("collections").join(" ")).toContain("user_id = auth.uid()");
+  });
+
   it("has no policies on admin/config tables (service role only)", () => {
     for (const t of ["ai_providers", "app_settings", "invites", "waitlist", "audit_log", "email_codes", "admin_step_up", "recovery_codes", "email_log", "billing_events", "moderation_actions"]) {
       expect(policiesFor(t), t).toHaveLength(0);

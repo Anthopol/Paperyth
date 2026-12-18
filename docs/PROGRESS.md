@@ -121,3 +121,14 @@ Decisions:
   items already in review are rescheduled. `GET /api/review`: due items with their question and source synthesis.
 - UI: `/research/[id]/quiz` (rounds of 10; unanswered → missed → rest; keyboard 1–4 and Enter; feedback with model answer,
   "Read: <section>" link to `#section-N` and source chips), `/review` (same player over due items).
+
+### M9 — Library, search, knowledge map (2026-12-18)
+- `GET /api/library?q&tag&sort=created|title|opened|papers&dir`: list with paper counts, visibility, last opened;
+  search uses the `search_library` RPC (synthesis text + title + tags + commentary, notes, paper titles) plus a topic/tag
+  match, best match first. Search snippets are split on `<b>` server marks, never rendered as HTML.
+- `GET /api/graph?tag&from&to`: nodes (syntheses, papers ≤ 400, tags) and edges (uses, cites, similar via
+  `similar_paper_pairs` cosine > 0.75, tagged); a pair that cites isn't repeated as similar.
+- Opening a synthesis stamps `collections.last_opened_at`. Tags are edited with `PATCH /api/research/[id]`.
+- UI: `/library` (explorer table on desktop, cards on phone, sortable headers, tag chips, inline tag editor with
+  suggestions), `/map` (react-force-graph-2d loaded only on that page, tag + year filters, papers/tags toggles, legend,
+  tap a node to open it; colours follow the theme).

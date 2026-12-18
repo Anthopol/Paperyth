@@ -112,7 +112,7 @@ function MiniPlayer({ session, title, onClose, ownerType, ownerId, onSaved }: { 
   const playing = s.status === "playing";
   const waiting = s.status === "loading" || s.status === "buffering";
   return (
-    <div role="region" aria-label="Audio player" className="fixed inset-x-0 bottom-0 z-40 border-t bg-background/95 shadow-[0_-4px_16px_rgba(0,0,0,0.08)] backdrop-blur supports-[backdrop-filter]:bg-background/80">
+    <div role="region" aria-label="Audio player" className="fixed inset-x-0 bottom-14 z-40 border-t bg-background/95 md:bottom-0 shadow-[0_-4px_16px_rgba(0,0,0,0.08)] backdrop-blur supports-[backdrop-filter]:bg-background/80">
       <div className="mx-auto flex max-w-5xl flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2 md:px-6">
         <div className="flex items-center gap-1">
           <Button size="icon-sm" variant="ghost" aria-label="Back 15 seconds" onClick={() => engine.seek(-15)} disabled={!s.ready}>

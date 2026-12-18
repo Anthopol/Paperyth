@@ -20,7 +20,11 @@ export const GET = withUser<P>(async ({ req, supabase, params }) => {
     .maybeSingle();
   if (!data) throw new HttpError(404, "not_found", "No synthesis yet");
   const syn = data as unknown as { id: string };
-  const [sources, ann] = await Promise.all([loadSources(supabase, id), supabase.from("annotations").select("*").eq("synthesis_id", syn.id).order("created_at")]);
+  const [sources, ann] = await Promise.all([
+    loadSources(supabase, id),
+    supabase.from("annotations").select("*").eq("synthesis_id", syn.id).order("created_at"),
+    supabase.from("collections").update({ last_opened_at: new Date().toISOString() }).eq("id", id),
+  ]);
   const references = [...sources.values()]
     .sort((a, b) => Number(a.alias.slice(1)) - Number(b.alias.slice(1)))
     .map(({ note: _note, ...s }) => s); // eslint-disable-line @typescript-eslint/no-unused-vars

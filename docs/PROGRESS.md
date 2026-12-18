@@ -109,3 +109,15 @@ Decisions / notes:
 Decisions:
 - Upload limit is **4 MB**, not Whisper's 25 MB: Vercel Hobby rejects request bodies over 4.5 MB (≈15 min of Opus audio).
 - STT usage is logged in `llm_usage` with provider `groq-whisper`, so it doesn't eat into the LLM router's Groq counters.
+
+### M8 — Quiz (2026-12-18)
+- `GET/POST /api/research/[id]/quiz`: a bank of ~24 questions written in at most **two** short AI calls (sections split
+  in half when the synthesis is long); the first call counts one `quiz_generations_per_day`, the browser calls again with
+  `quizId` to finish. Asking again returns the existing bank with no AI. `fresh: true` writes a new bank.
+- Questions are cleaned server-side: citation tokens become names, invented aliases are dropped, MCQs must have 4
+  distinct options including the answer, duplicates removed, section index clamped, ids `q1…qN`.
+- `POST /api/quiz/[qid]/grade`: MCQ checked on the server, flashcards self-rated (again/hard/good/easy), short and spoken
+  answers marked by the AI (`grade`). Every answer is stored in `quiz_attempts`; misses enter `review_items` (SM-2) and
+  items already in review are rescheduled. `GET /api/review`: due items with their question and source synthesis.
+- UI: `/research/[id]/quiz` (rounds of 10; unanswered → missed → rest; keyboard 1–4 and Enter; feedback with model answer,
+  "Read: <section>" link to `#section-N` and source chips), `/review` (same player over due items).

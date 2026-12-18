@@ -154,7 +154,7 @@
     .paper-prose { font-size: 1.125rem; }
   }
   .paper-prose h1 { font-size: 2rem; line-height: 1.2; font-weight: 600; margin: 0 0 1rem; letter-spacing: -0.01em; }
-  .paper-prose h2 { font-size: 1.4rem; line-height: 1.3; font-weight: 600; margin: 2.4rem 0 0.8rem; }
+  .paper-prose h2 { font-size: 1.4rem; line-height: 1.3; font-weight: 600; margin: 2.4rem 0 0.8rem; scroll-margin-top: 1.5rem; }
   .paper-prose h3 { font-size: 1.15rem; font-weight: 600; margin: 1.6rem 0 0.6rem; }
   .paper-prose p { margin: 0 0 1.1em; }
   .paper-prose ul, .paper-prose ol { margin: 0 0 1.1em; padding-left: 1.4em; }

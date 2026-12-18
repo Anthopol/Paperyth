@@ -62,6 +62,20 @@ export function SynthesisWorkspace({ collectionId }: { collectionId: string }) {
     };
   }, [collectionId, reload]);
 
+  // quiz feedback links to #section-N: scroll to that section once the editor has rendered
+  useEffect(() => {
+    if (!data) return;
+    const m = /^#section-(\d+)$/.exec(window.location.hash);
+    if (!m) return;
+    const t = setTimeout(() => {
+      const offset = data.synthesis.doc.content?.[0]?.type === "heading" ? 0 : 1;
+      const h2 = document.querySelectorAll(".paper-prose h2");
+      const el = h2[Number(m[1]) - offset] ?? document.querySelector(".paper-prose");
+      el?.scrollIntoView({ behavior: "smooth", block: "start" });
+    }, 300);
+    return () => clearTimeout(t);
+  }, [data]);
+
   // warn before leaving with unsaved edits
   useEffect(() => {
     if (!dirty) return;

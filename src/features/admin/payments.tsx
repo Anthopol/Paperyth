@@ -32,6 +32,9 @@ export function Payments() {
             </span>
             <Switch checked={data.enabled} onCheckedChange={(v) => toggle(Boolean(v))} />
           </label>
+          <p className="meta">
+            paystack webhook URL: <code className="select-all">{typeof window === "undefined" ? "" : window.location.origin}/api/billing/webhook/paystack</code>
+          </p>
           <div className="grid gap-3 sm:grid-cols-3">
             <Stat label="active gateways" value={data.gateways.join(", ") || "none"} />
             <Stat label="grace period" value={`${data.graceDays} days`} sub="past_due → Free after this" />

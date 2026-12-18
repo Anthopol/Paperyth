@@ -1,0 +1,17 @@
+{
+  "event": "subscription.create",
+  "data": {
+    "domain": "test",
+    "status": "active",
+    "subscription_code": "SUB_vsyqdmlzble3uii",
+    "email_token": "d7gofp6yppn3qz7",
+    "amount": 500000,
+    "cron_expression": "0 0 28 * *",
+    "next_payment_date": "2027-01-18T00:00:00.000Z",
+    "open_invoice": null,
+    "createdAt": "2026-12-18T09:00:05.000Z",
+    "plan": { "name": "Pro monthly", "plan_code": "PLN_gx2wn530m0i3w3m", "amount": 500000, "interval": "monthly", "currency": "NGN" },
+    "authorization": { "authorization_code": "AUTH_f5rnfq9p", "last4": "4081", "reusable": true },
+    "customer": { "first_name": "", "last_name": "", "email": "bob@example.com", "customer_code": "CUS_qo38as2hpsgk2r0", "phone": "", "metadata": {}, "risk_action": "default" }
+  }
+}

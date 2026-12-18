@@ -1,6 +1,8 @@
 import "server-only";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { LimitReachedError, FeatureDisabledError } from "@/lib/errors";
+import { getSetting } from "@/lib/settings";
+import { planExpired } from "@/lib/payments/lifecycle";
 
 /**
  * Plans define entitlements; admins can override them per user.
@@ -87,10 +89,16 @@ export async function getEntitlements(user: UserRef): Promise<Entitlements> {
   const db = createAdminClient();
   const { data: up } = await db
     .from("user_plans")
-    .select("plan_id, overrides, status")
+    .select("plan_id, overrides, status, current_period_end")
     .eq("user_id", idOf(user))
     .maybeSingle();
-  const planId = (up as { plan_id?: string } | null)?.plan_id ?? "free";
+  const row = up as { plan_id?: string; status?: string | null; current_period_end?: string | null } | null;
+  let planId = row?.plan_id ?? "free";
+  // A lapsed paid plan counts as Free right away, even before the sweep rewrites the row.
+  if (row && planId !== "free" && row.status && row.status !== "active") {
+    const grace = row.status === "past_due" ? await getSetting("grace_days") : 0;
+    if (planExpired({ plan_id: planId, status: row.status, current_period_end: row.current_period_end ?? null }, grace)) planId = "free";
+  }
   const { data: plan } = await db.from("plans").select("entitlements").eq("id", planId).maybeSingle();
   return mergeEntitlements(
     (plan as { entitlements?: Record<string, unknown> } | null)?.entitlements,

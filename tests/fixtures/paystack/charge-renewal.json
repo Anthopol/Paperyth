@@ -1,0 +1,13 @@
+{
+  "event": "charge.success",
+  "data": {
+    "id": 302999,
+    "status": "success",
+    "reference": "ref_renewal_2027_01",
+    "amount": 500000,
+    "currency": "NGN",
+    "metadata": "",
+    "customer": { "email": "bob@example.com", "customer_code": "CUS_qo38as2hpsgk2r0" },
+    "plan": { "plan_code": "PLN_gx2wn530m0i3w3m", "interval": "monthly" }
+  }
+}

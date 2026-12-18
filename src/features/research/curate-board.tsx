@@ -4,7 +4,8 @@ import { useMemo, useState } from "react";
 import Link from "next/link";
 import { FileUp, Loader2, PenLine, Plus, RotateCcw, Search, X } from "lucide-react";
 import { toast } from "sonner";
-import { api, ApiError } from "@/lib/browser/api";
+import { toastError } from "@/lib/browser/upgrade";
+import { api } from "@/lib/browser/api";
 import { extractPdfText } from "@/lib/browser/pdf";
 import { embedTexts } from "@/lib/browser/embeddings";
 import { Button } from "@/components/ui/button";
@@ -136,7 +137,7 @@ export function CurateBoard({ state, onChanged, onWrite }: { state: ResearchStat
       toast.success("Upload added to your set");
       await onChanged();
     } catch (err) {
-      toast.error(err instanceof ApiError && err.code === "limit_reached" ? "You've used this month's uploads." : (err as Error).message);
+      toastError(err);
     } finally {
       setUpload(null);
     }

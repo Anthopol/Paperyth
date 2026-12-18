@@ -1,0 +1,15 @@
+{
+  "status": true,
+  "message": "Verification successful",
+  "data": {
+    "id": 302961,
+    "status": "success",
+    "reference": "ref_qTPfU81ZCq",
+    "amount": 500000,
+    "currency": "NGN",
+    "metadata": { "user_id": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb", "plan_price_id": "44444444-4444-4444-8444-444444444444" },
+    "customer": { "email": "bob@example.com", "customer_code": "CUS_qo38as2hpsgk2r0" },
+    "plan": "PLN_gx2wn530m0i3w3m",
+    "plan_object": { "plan_code": "PLN_gx2wn530m0i3w3m", "interval": "monthly" }
+  }
+}

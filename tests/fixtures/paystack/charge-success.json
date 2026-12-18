@@ -1,0 +1,20 @@
+{
+  "event": "charge.success",
+  "data": {
+    "id": 302961,
+    "domain": "test",
+    "status": "success",
+    "reference": "ref_qTPfU81ZCq",
+    "amount": 500000,
+    "message": null,
+    "gateway_response": "Approved",
+    "paid_at": "2026-12-18T09:00:00.000Z",
+    "created_at": "2026-12-18T08:59:00.000Z",
+    "channel": "card",
+    "currency": "NGN",
+    "metadata": { "user_id": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb", "plan_price_id": "44444444-4444-4444-8444-444444444444" },
+    "customer": { "id": 68324, "first_name": null, "last_name": null, "email": "bob@example.com", "customer_code": "CUS_qo38as2hpsgk2r0", "phone": null, "metadata": null, "risk_action": "default" },
+    "authorization": { "authorization_code": "AUTH_f5rnfq9p", "bin": "408408", "last4": "4081", "exp_month": "12", "exp_year": "2030", "card_type": "visa DEBIT", "bank": "Test Bank", "country_code": "NG", "brand": "visa", "reusable": true },
+    "plan": { "id": 39, "name": "Pro monthly", "plan_code": "PLN_gx2wn530m0i3w3m", "amount": 500000, "interval": "monthly", "currency": "NGN" }
+  }
+}

@@ -167,3 +167,35 @@ Decisions:
 How to check: set `ADMIN_BOOTSTRAP_EMAIL` to your email, sign in, open `/admin` → it asks you to set up a passkey or
 authenticator app → after that the panel opens. Create recovery codes on Security. Flip a flag in Settings and see
 it in the Audit log. Sign in as a normal user and open `/admin` → 404.
+
+### M12 — Payments, built and switched off (2026-12-18)
+- `src/lib/payments/`: `PaymentGateway` interface, registry (`index.ts`, gateways need their key and a place in the
+  `active_gateways` setting), Paystack adapter (`paystack.ts`: Transaction Initialize with the plan code, Verify,
+  HMAC-SHA512 `x-paystack-signature` check with a constant-time compare, cancel via fetch email token → disable, manage link),
+  pure lifecycle rules (`lifecycle.ts`), and the billing service (`service.ts`).
+- Routes: `GET /api/billing` (your plan, subscription, payments), `GET /api/billing/plans`, `POST /api/billing/checkout`,
+  `POST /api/billing/verify` (callback page), `POST /api/billing/cancel`, `POST /api/billing/portal`,
+  `POST /api/billing/webhook/[gateway]`, `POST /api/billing/sweep` (needs `x-keepalive-secret`).
+- `payments_enabled = false` (default): pricing, plans, checkout and the billing page all return 404, and no Billing tab or
+  upgrade links show. **Webhooks, verify, cancel and portal still work** so that a payment already made, or a
+  subscription that's already running, is never lost if the switch is turned off later.
+- Webhooks: signature first (401 otherwise), then the event is stored in `billing_events`, unique by
+  (gateway, event id). A repeat gets `200 {duplicate:true}`; only a previously *failed* event is retried. Paystack has
+  no event id, so we derive one: `type:reference|invoice_code|subscription_code`.
+- Lifecycle: `charge.success` → payment recorded (idempotent by reference), plan active now (upgrades are immediate),
+  receipt email + notification. `subscription.create` links the Paystack subscription code. `invoice.payment_failed` →
+  past_due (plan kept for `grace_days`, default 3). `subscription.not_renew`/`disable` → plan kept until period end.
+  Then back to Free with the user's admin overrides kept. Two layers enforce it: `getEntitlements` treats a lapsed plan as
+  Free immediately, and the daily **Billing sweep** GitHub Action (`.github/workflows/billing-sweep.yml`) rewrites the rows.
+- UI: `/pricing` (public, monthly/yearly toggle, plan features from entitlements), `/settings/billing` (plan,
+  renewal/end date, overdue notice, update card, cancel, payment history), `/settings/billing/callback`. Limit
+  messages show "See plans" only while payments are on. Admin → Payments shows the webhook URL.
+- Tests: `tests/billing.test.ts` (27) with saved Paystack test-mode payloads in `tests/fixtures/paystack/`.
+
+How to check (Paystack **test** keys only):
+1. Admin → Plans: create a `pro` plan (public, entitlements), add a price (paystack, NGN, month) and paste the Paystack
+   test plan code (`PLN_…`, made in Paystack dashboard → Products → Plans).
+2. Admin → Payments: turn the switch on. Visit `/pricing`, choose Pro, pay with Paystack's test card
+   `4084 0840 8408 4081`, CVV `408`, any future expiry, PIN `0000`, OTP `123456`.
+3. You land on `/settings/billing/callback` → "You're all set". Settings → Billing shows Pro and the payment.
+4. Turn the switch off → `/pricing` and `/settings/billing` are 404 and the Billing tab disappears.

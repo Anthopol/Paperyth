@@ -4,7 +4,9 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowRight } from "lucide-react";
 import { toast } from "sonner";
-import { api, ApiError, hhmm } from "@/lib/browser/api";
+import Link from "next/link";
+import { api, ApiError } from "@/lib/browser/api";
+import { canUpgrade } from "@/lib/browser/upgrade";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -47,7 +49,7 @@ export function NewResearchForm({ defaultLevel, defaultLength }: { defaultLevel:
   const [level, setLevel] = useState<Level>(defaultLevel);
   const [length, setLength] = useState<Length>(defaultLength);
   const [busy, setBusy] = useState(false);
-  const [limit, setLimit] = useState<string | null>(null);
+  const [limit, setLimit] = useState<{ text: string; upgrade: boolean } | null>(null);
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -68,8 +70,7 @@ export function NewResearchForm({ defaultLevel, defaultLength }: { defaultLevel:
     } catch (err) {
       setBusy(false);
       if (err instanceof ApiError && err.code === "limit_reached") {
-        const at = err.retryAfter;
-        setLimit(`You've reached your research limit for now${at ? ` — it resets at ${hhmm(at)} on ${at.toLocaleDateString()}` : ""}.`);
+        setLimit({ text: err.message, upgrade: canUpgrade(err) });
       } else toast.error(err instanceof Error ? err.message : "Couldn't start the research");
     }
   }
@@ -142,7 +143,15 @@ export function NewResearchForm({ defaultLevel, defaultLength }: { defaultLevel:
 
       {limit && (
         <p role="alert" className="rounded-md border border-warn/40 bg-warn/10 p-3 text-sm">
-          {limit}
+          {limit.text}
+          {limit.upgrade && (
+            <>
+              {" "}
+              <Link href="/pricing" className="font-medium underline underline-offset-2">
+                See plans
+              </Link>
+            </>
+          )}
         </p>
       )}
 

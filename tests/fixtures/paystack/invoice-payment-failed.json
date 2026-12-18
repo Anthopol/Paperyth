@@ -1,0 +1,18 @@
+{
+  "event": "invoice.payment_failed",
+  "data": {
+    "domain": "test",
+    "invoice_code": "INV_thy2vbs9mvjlbj7",
+    "amount": 500000,
+    "period_start": "2027-01-18T00:00:00.000Z",
+    "period_end": "2027-02-18T00:00:00.000Z",
+    "status": "failed",
+    "paid": false,
+    "paid_at": null,
+    "description": "Card declined",
+    "authorization": { "authorization_code": "AUTH_f5rnfq9p", "last4": "4081" },
+    "subscription": { "status": "attention", "subscription_code": "SUB_vsyqdmlzble3uii", "email_token": "d7gofp6yppn3qz7", "amount": 500000, "next_payment_date": "2027-01-18T00:00:00.000Z" },
+    "customer": { "email": "bob@example.com", "customer_code": "CUS_qo38as2hpsgk2r0" },
+    "transaction": {}
+  }
+}

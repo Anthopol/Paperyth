@@ -1,0 +1,12 @@
+{
+  "event": "subscription.disable",
+  "data": {
+    "domain": "test",
+    "status": "complete",
+    "subscription_code": "SUB_vsyqdmlzble3uii",
+    "email_token": "d7gofp6yppn3qz7",
+    "amount": 500000,
+    "plan": { "plan_code": "PLN_gx2wn530m0i3w3m", "interval": "monthly" },
+    "customer": { "email": "bob@example.com", "customer_code": "CUS_qo38as2hpsgk2r0" }
+  }
+}

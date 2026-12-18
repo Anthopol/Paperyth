@@ -1,0 +1,5 @@
+{
+  "status": true,
+  "message": "Subscription retrieved successfully",
+  "data": { "subscription_code": "SUB_vsyqdmlzble3uii", "email_token": "d7gofp6yppn3qz7", "status": "active" }
+}

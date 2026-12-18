@@ -88,15 +88,4 @@ export async function upsertPapers(admin: SupabaseClient, records: PaperRecord[]
   return out;
 }
 
-/** "Adeyemi" from [{name:"Tunde Adeyemi"}]; adds "et al." for 3+ authors. */
-export function citeName(authors: { name: string }[] | null | undefined): string {
-  const list = (authors ?? []).filter((a) => a?.name);
-  if (!list.length) return "Anonymous";
-  const surname = (n: string) => {
-    const parts = n.trim().split(/\s+/);
-    return parts[parts.length - 1].replace(/[,.]$/, "");
-  };
-  if (list.length === 1) return surname(list[0].name);
-  if (list.length === 2) return `${surname(list[0].name)} and ${surname(list[1].name)}`;
-  return `${surname(list[0].name)} et al.`;
-}
+export { citeName } from "./format";

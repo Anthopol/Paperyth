@@ -1,0 +1,53 @@
+import { json, parseParams, uuid, withUser } from "@/lib/api";
+import { loadCollection } from "@/lib/research/collection";
+import { ensureDocumentNote, ensurePaperNote, writeCiteLinks } from "@/lib/research/notes";
+import { updateStep } from "@/lib/research/jobs";
+import { runStep } from "@/lib/research/step";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { HttpError } from "@/lib/errors";
+
+export const maxDuration = 60;
+const PER_CALL = 2;
+
+type Row = { alias: string; paper_id: string | null; document_id: string | null };
+
+/** Batch runner: writes notes for up to 2 kept papers per call (cache hits are free). */
+export const POST = withUser<{ id: string }>(async ({ supabase, user, params }) => {
+  const id = parseParams(params.id, uuid);
+  const col = await loadCollection(supabase, id);
+  if (col.status !== "writing" && col.status !== "paused") throw new HttpError(409, "not_writing", "Confirm the paper set first");
+
+  const result = await runStep(supabase, id, "notes", async () => {
+    const { data } = await supabase.from("collection_papers").select("alias, paper_id, document_id").eq("collection_id", id).eq("status", "kept");
+    const rows = (data ?? []) as Row[];
+    const paperIds = rows.map((r) => r.paper_id).filter((x): x is string => Boolean(x));
+    const docIds = rows.map((r) => r.document_id).filter((x): x is string => Boolean(x));
+    const admin = createAdminClient();
+    const [pn, dn] = await Promise.all([
+      paperIds.length ? admin.from("paper_notes").select("paper_id").in("paper_id", paperIds) : Promise.resolve({ data: [] }),
+      docIds.length ? supabase.from("document_notes").select("document_id").in("document_id", docIds) : Promise.resolve({ data: [] }),
+    ]);
+    const havePaper = new Set(((pn.data ?? []) as { paper_id: string }[]).map((r) => r.paper_id));
+    const haveDoc = new Set(((dn.data ?? []) as { document_id: string }[]).map((r) => r.document_id));
+    const todo = rows.filter((r) => (r.paper_id ? !havePaper.has(r.paper_id) : !haveDoc.has(r.document_id!)));
+
+    let processed = 0;
+    let aiCalls = 0;
+    for (const r of todo) {
+      if (aiCalls >= PER_CALL) break;
+      const out = r.paper_id ? await ensurePaperNote(r.paper_id, user.id) : await ensureDocumentNote(supabase, r.document_id!, user.id);
+      processed++;
+      if (!out.cached) aiCalls++;
+    }
+    const remaining = todo.length - processed;
+    const total = rows.length;
+    const done = total - remaining;
+    if (remaining === 0) {
+      await writeCiteLinks(paperIds);
+      await supabase.from("collections").update({ status: "writing" }).eq("id", id);
+    }
+    return { result: { done, total, remaining }, progress: { done, total }, done: remaining === 0, detail: `${done}/${total} papers read` };
+  });
+  if (result.remaining === 0) await updateStep(supabase, id, "notes", { status: "done", progress: { done: result.total, total: result.total } });
+  return json(result);
+});

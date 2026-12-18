@@ -27,6 +27,14 @@ describe("row level security", () => {
     expect(policiesFor("document_notes")[0]).toContain("user_id = auth.uid()");
   });
 
+  it("keeps annotations and syntheses private to their owner", () => {
+    const a = policiesFor("annotations");
+    expect(a).toHaveLength(1);
+    expect(a[0]).toContain("user_id = auth.uid()");
+    expect(a[0]).toMatch(/with check \(user_id = auth\.uid\(\)/);
+    expect(policiesFor("syntheses").join(" ")).toContain("user_id = auth.uid()");
+  });
+
   it("has no policies on admin/config tables (service role only)", () => {
     for (const t of ["ai_providers", "app_settings", "invites", "waitlist", "audit_log", "email_codes", "admin_step_up", "recovery_codes", "email_log", "billing_events", "moderation_actions"]) {
       expect(policiesFor(t), t).toHaveLength(0);

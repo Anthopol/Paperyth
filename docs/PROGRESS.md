@@ -51,3 +51,32 @@ Decisions:
 - `/api/research/[id]/papers` (keep, remove, restore, keep_all, add, upload, confirm), `/search-more`.
 - PDF uploads are parsed in the browser (pdf.js in a Web Worker); only the text is saved, owner-only.
 - Curate board: Full text / Abstract only / Cornerstone / Uploaded badges, reasons, filters, search-more, upload.
+
+### M3 — Paper notes + paper pages (2026-12-18)
+- `/api/research/[id]/notes` writes up to 2 notes per call; a paper's note is generated once and shared by all users
+  (`paper_notes`, admin client). Uploaded documents get private `document_notes`.
+- `/papers/[id]` (brief, links, "cited in" your research) and `/documents/[id]`.
+
+### M4 — Synthesis (2026-12-18)
+- `/outline` → `/section` (one per call, resumable) → `/finalize`. Each section only sees the notes for its aliases
+  (min 3, max 8) and a short summary of the previous section.
+- Citation validation (`src/lib/citations/validate.ts`): unknown aliases removed, malformed tokens repaired or dropped,
+  a section is regenerated once when >20 % of its citations were invalid or it has uncited claims; the better attempt is kept.
+  The report is stored in `syntheses.validation_report`.
+- The doc is TipTap JSON with inline `citation` nodes (alias, paperId/documentId, label, abstractOnly). Tags come from the
+  plan (no extra AI call). A "Timeline: how thinking changed" section is inserted before the conclusion.
+
+### M5 — Ownership: edit, annotate, commentary (2026-12-18)
+- `GET/PATCH /api/research/[id]/synthesis`, `POST …/synthesis/revert`, `GET/POST /api/syntheses/[sid]/annotations`,
+  `PATCH/DELETE /api/annotations/[aid]`.
+- Every saved doc goes through `sanitizeDoc`: citations whose alias isn't in the collection are removed and the attributes
+  of valid ones are rewritten from the server (a pasted chip can't point at another paper); unknown nodes/marks dropped.
+- Annotations anchor by text offsets + quote + 32 chars of context; after edits the quote is re-found (context wins).
+  Anchors that moved are re-saved after each edit.
+- UI: reader/editor (TipTap), citation picker (collection papers only), selection menu (Highlight / Note / Cite),
+  margin sidebar on desktop, bottom sheet on phone, notes typed or spoken (optional audio clip kept in Storage),
+  commentary with top/bottom placement, "Compare with AI original" (paragraph diff) + revert, references + "also consulted".
+
+Decisions / notes:
+- Don't declare a module-level `const URL` (or other globals) in test files: Vitest then fails with
+  "failed to find the current suite". If that error appears for every file, `npx vitest --clearCache` too.

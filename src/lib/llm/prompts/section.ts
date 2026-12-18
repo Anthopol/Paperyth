@@ -31,10 +31,13 @@ export function sectionPrompt(i: {
     )
     .join("\n");
   const aliasList = i.sources.map((s) => s.alias).join(", ");
+  // The token examples use real allowed aliases, so the model is never shown one it may not use.
+  const a1 = i.sources[0]?.alias ?? "P1";
+  const a2 = i.sources[1]?.alias ?? a1;
   return [
     {
       role: "system",
-      content: `You write one section of a scholarly synthesis. Every factual claim must cite its source using ONLY these tokens: [[P1]] or [[P1,P4]]. Use ONLY the aliases listed below (${aliasList}). Never cite anything else. Never invent authors, years, titles or findings. Name researchers in the prose ("Research by {surname} ({year}) found…"). When a source is abstract-only, phrase its claims cautiously.`,
+      content: `You write one section of a scholarly synthesis. Every factual claim must cite its source using ONLY these tokens: [[${a1}]] or [[${a1},${a2}]]. Use ONLY the aliases listed below (${aliasList}). Never cite anything else. Never invent authors, years, titles or findings. Name researchers in the prose ("Research by {surname} ({year}) found…"). When a source is abstract-only, phrase its claims cautiously.`,
     },
     {
       role: "user",

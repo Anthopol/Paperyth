@@ -1,0 +1,44 @@
+{
+  "meta": { "count": 4 },
+  "results": [
+    {
+      "id": "https://openalex.org/W2001",
+      "doi": "https://doi.org/10.1000/benin.2019",
+      "display_name": "Restitution and the Benin Bronzes: Museums after Empire",
+      "publication_year": 2019,
+      "authorships": [{ "author": { "display_name": "Tunde Adeyemi" } }, { "author": { "display_name": "Clara Weiss" } }],
+      "primary_location": { "source": { "display_name": "Journal of Museum Ethics" } },
+      "abstract_inverted_index": { "This": [0], "article": [1], "examines": [2], "the": [3], "Benin": [4], "Bronzes.": [5] },
+      "cited_by_count": 120,
+      "referenced_works": ["https://openalex.org/W9001", "https://openalex.org/W9002"],
+      "open_access": { "is_oa": true, "oa_url": "https://example.org/benin.pdf" },
+      "best_oa_location": { "pdf_url": "https://example.org/benin.pdf" }
+    },
+    {
+      "id": "https://openalex.org/W2002",
+      "doi": null,
+      "display_name": "Provenance research in German collections",
+      "publication_year": 2021,
+      "authorships": [{ "author": { "display_name": "Lena Hoffmann" } }],
+      "primary_location": { "source": null },
+      "abstract_inverted_index": { "Provenance": [0], "matters": [1] },
+      "cited_by_count": 4,
+      "referenced_works": ["https://openalex.org/W9001"],
+      "open_access": { "is_oa": false, "oa_url": null },
+      "best_oa_location": null
+    },
+    {
+      "id": "https://openalex.org/W2003",
+      "doi": "https://doi.org/10.1000/punitive.1998",
+      "display_name": "The 1897 Punitive Expedition and the Art Market",
+      "publication_year": 1998,
+      "authorships": [{ "author": { "display_name": "Ann Coombes" } }],
+      "primary_location": { "source": { "display_name": "Art History" } },
+      "abstract_inverted_index": null,
+      "cited_by_count": 410,
+      "referenced_works": ["https://openalex.org/W9001"],
+      "open_access": { "is_oa": false },
+      "best_oa_location": null
+    }
+  ]
+}

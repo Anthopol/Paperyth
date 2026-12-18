@@ -10,6 +10,9 @@ const ui = Inter({ variable: "--font-ui", subsets: ["latin"] });
 const code = JetBrains_Mono({ variable: "--font-code", subsets: ["latin"] });
 const reading = Source_Serif_4({ variable: "--font-reading", subsets: ["latin"], style: ["normal", "italic"] });
 
+// Every screen is per-user (session cookies), so render on demand.
+export const dynamic = "force-dynamic";
+
 export const metadata: Metadata = {
   title: { default: "Paperyth", template: "%s · Paperyth" },
   description: "Turn a research idea into a long, cited synthesis of real art research papers.",

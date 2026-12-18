@@ -597,6 +597,21 @@ end $$;
 revoke all on function public.consume_usage(uuid, text, text, date, int, int) from public, anon, authenticated;
 grant execute on function public.consume_usage(uuid, text, text, date, int, int) to service_role;
 
+-- Saves browser-computed embeddings (384-d) for papers that don't have one yet. Server-only.
+create or replace function public.set_paper_embeddings(p_rows jsonb) returns int
+language plpgsql security definer set search_path = public as $$
+declare n int;
+begin
+  update public.papers pa
+     set embedding = (e->>'embedding')::vector
+    from jsonb_array_elements(p_rows) e
+   where pa.id = (e->>'id')::uuid and pa.embedding is null;
+  get diagnostics n = row_count;
+  return n;
+end $$;
+revoke all on function public.set_paper_embeddings(jsonb) from public, anon, authenticated;
+grant execute on function public.set_paper_embeddings(jsonb) to service_role;
+
 -- Public read of a published synthesis. Returns only public fields; uploaded
 -- documents appear as metadata only (title, authors, year) — never their text.
 create or replace function public.get_public_synthesis(p_slug text) returns jsonb

@@ -1,0 +1,26 @@
+{
+  "totalHits": 2,
+  "results": [
+    {
+      "id": 555001,
+      "doi": "10.1000/BENIN.2019",
+      "title": "Restitution and the Benin Bronzes: Museums after Empire",
+      "authors": [{ "name": "Tunde Adeyemi" }],
+      "yearPublished": 2019,
+      "abstract": "This article examines the Benin Bronzes.",
+      "fullText": "FULLTEXT_PLACEHOLDER",
+      "downloadUrl": "https://core.ac.uk/download/555001.pdf",
+      "citationCount": 0
+    },
+    {
+      "id": 555002,
+      "doi": null,
+      "title": "Short note",
+      "authors": [],
+      "yearPublished": 2020,
+      "abstract": "tiny",
+      "fullText": "too short",
+      "downloadUrl": null
+    }
+  ]
+}

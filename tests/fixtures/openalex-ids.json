@@ -1,0 +1,16 @@
+{
+  "results": [
+    {
+      "id": "https://openalex.org/W9001",
+      "doi": "https://doi.org/10.1000/classic.1975",
+      "display_name": "Royal Art of Benin",
+      "publication_year": 1975,
+      "authorships": [{ "author": { "display_name": "Philip Dark" } }],
+      "primary_location": { "source": { "display_name": "African Arts" } },
+      "abstract_inverted_index": { "A": [0], "foundational": [1], "survey": [2] },
+      "cited_by_count": 900,
+      "referenced_works": [],
+      "open_access": { "is_oa": false }
+    }
+  ]
+}

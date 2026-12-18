@@ -11,7 +11,8 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:e2e": "playwright test",
-    "format": "prettier --write ."
+    "format": "prettier --write .",
+    "build:webpack": "next build --webpack"
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",

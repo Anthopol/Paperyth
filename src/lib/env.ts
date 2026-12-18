@@ -21,6 +21,8 @@ export const env = {
   supabaseAnonKey: () => requireEnv("NEXT_PUBLIC_SUPABASE_ANON_KEY"),
   supabaseServiceKey: () => requireEnv("SUPABASE_SERVICE_ROLE_KEY"),
   keepaliveSecret: () => read("KEEPALIVE_SECRET"),
+  /** Pepper for hashing admin email codes and recovery codes (falls back to the service key). */
+  codeSecret: () => read("CODE_SECRET") ?? requireEnv("SUPABASE_SERVICE_ROLE_KEY"),
   openalexKey: () => read("OPENALEX_API_KEY"),
   coreKey: () => read("CORE_API_KEY"),
   groqKey: () => read("GROQ_API_KEY"),

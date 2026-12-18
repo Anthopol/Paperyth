@@ -146,3 +146,24 @@ Decisions:
   author-year citations with reference numbers, numbered references with DOIs, † for abstract-only. Preview on desktop,
   download everywhere.
 - Synthesis toolbar now: Listen · Quiz · Share · PDF.
+
+### M11 — Admin panel (2026-12-18)
+- Guard (`src/lib/admin/guard.ts`): `/admin` and `/api/admin/*` need `profiles.role = 'admin'` **and** a second factor:
+  aal2 (passkey or authenticator app), or a live `admin_step_up` row for this session (15 min) from a recovery code or,
+  only when `admin_email_fallback` is on, an emailed 6-digit code. Non-admins get 404; admins without a factor get
+  403 `mfa_required`. Every admin write goes through `audit()`, which fails the request if the log write fails.
+- Email codes are HMAC-hashed (`CODE_SECRET`, falls back to the service key), single-use, expire in 10 min, lock after
+  5 wrong tries, and are rate-limited (1 per 60 s, 3 per 15 min). Recovery codes: 10, format XXXXX-XXXXX, single-use.
+- Screens (`src/features/admin/*`, `src/app/admin/*`): Dashboard (users, syntheses, AI calls/failures today, storage),
+  Users (search, plan, role, suspend, entitlement overrides; you can't demote or suspend yourself), Invites + waitlist,
+  AI providers (enable, priority, model, tasks, tiers, limits, costs, a live test call), Plans & pricing
+  (entitlements form, prices per gateway), Payments (read-only lists + the `payments_enabled` switch), Settings & flags,
+  Moderation (unpublish with a reason → owner notified in-app and by email), Audit log (filter, pages), Security
+  (wizard: passkey → authenticator app → recovery codes shown once; remove lost factors).
+- Limit messages everywhere now read "You've reached today's research limit (3). It resets at HH:MM."
+- Tests: `tests/admin.test.ts` (404 for non-admins, mfa_required without aal2, email fallback off by default, code
+  expiry/lockout/single use, recovery codes, audit rows, self-lockout prevention, settings validation).
+
+How to check: set `ADMIN_BOOTSTRAP_EMAIL` to your email, sign in, open `/admin` → it asks you to set up a passkey or
+authenticator app → after that the panel opens. Create recovery codes on Security. Flip a flag in Settings and see
+it in the Audit log. Sign in as a normal user and open `/admin` → 404.

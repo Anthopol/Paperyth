@@ -41,6 +41,7 @@ export class FakeSupabase {
   authUser: { id: string; email?: string; aal?: string; session_id?: string } | null = null;
   deletedUsers: string[] = [];
   storageObjects: Record<string, { size: number }> = {};
+  factors: { id: string; factor_type: string; status: string; friendly_name?: string }[] = [];
 
   constructor(seed?: Record<string, Row[]>) {
     if (seed) for (const [t, rows] of Object.entries(seed)) this.tables[t] = rows.map((r) => ({ ...r }));
@@ -78,8 +79,15 @@ export class FakeSupabase {
         this.deletedUsers.push(id);
         return { data: null, error: null };
       },
+      mfa: {
+        deleteFactor: async ({ id }: { userId: string; id: string }) => {
+          this.factors = this.factors.filter((f) => f.id !== id);
+          return { data: null, error: null };
+        },
+      },
     },
     mfa: {
+      listFactors: async () => ({ data: { all: this.factors, totp: this.factors.filter((f) => f.factor_type === "totp") }, error: null }),
       getAuthenticatorAssuranceLevel: async () => ({ data: { currentLevel: this.authUser?.aal ?? "aal1", nextLevel: this.authUser?.aal ?? "aal1" }, error: null }),
     },
   };

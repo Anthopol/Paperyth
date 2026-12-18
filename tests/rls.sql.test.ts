@@ -59,6 +59,8 @@ describe("row level security", () => {
     expect(fn).not.toMatch(/d\.text/);
     expect(fn).not.toMatch(/fulltext/);
     expect(fn).toContain("s.visibility = 'public'");
+    expect(fn).toContain("coalesce(p.suspended, false) = false");
+    for (const secret of ["annotations", "plain_text", "ai_original", "email", "'user_id'"]) expect(fn, secret).not.toContain(secret);
   });
 
   it("keeps the usage counter RPC server-only", () => {

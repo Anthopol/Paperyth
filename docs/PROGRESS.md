@@ -132,3 +132,17 @@ Decisions:
 - UI: `/library` (explorer table on desktop, cards on phone, sortable headers, tag chips, inline tag editor with
   suggestions), `/map` (react-force-graph-2d loaded only on that page, tag + year filters, papers/tags toggles, legend,
   tap a node to open it; colours follow the theme).
+
+### M10 — Sharing + PDF (2026-12-18)
+- `POST /api/research/[id]/publish {public}`: private by default; publishing needs `flag_public_pages` and the
+  `public_pages` entitlement; slug = readable title + 6 random chars, kept when unpublished so the link comes back.
+  Slug clashes are retried on the unique index (other users' slugs are invisible under RLS).
+- `/r/[slug]` (no sign-in): loaded through `get_public_synthesis` (security definer, public rows of non-suspended
+  owners only, no plain text/notes/uploaded text), then filtered again by `toPublic` (uploaded sources keep only
+  title/authors/year; citations rewritten from the reference list). Rendered as plain server React (no editor JS),
+  references with DOI/OA links and abstract-only marks, the latest saved MP3 via a 6 h signed URL, OG/Twitter metadata
+  and a generated social image (`opengraph-image.tsx`), "Made with Paperyth" footer.
+- PDF: `@react-pdf/renderer` (lazy-loaded) with built-in Times/Helvetica/Courier: title page, commentary, sections,
+  author-year citations with reference numbers, numbered references with DOIs, † for abstract-only. Preview on desktop,
+  download everywhere.
+- Synthesis toolbar now: Listen · Quiz · Share · PDF.

@@ -32,7 +32,7 @@ export type UsageEntry = {
   userId: string | null;
   provider: string;
   model: string;
-  task: LLMTask;
+  task: LLMTask | "stt";
   tokensIn: number;
   tokensOut: number;
   estCostUsd: number;

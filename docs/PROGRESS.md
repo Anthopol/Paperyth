@@ -99,3 +99,13 @@ Decisions / notes:
 - The uploaded size is the client-declared size (the browser uploads straight to Storage under RLS). Good enough for a
   free-tier allowance; an admin can see real bucket usage in Supabase.
 - If `next build` can't reach Google Fonts (offline), it retries and fails: build with internet.
+
+### M7 — Voice input (2026-12-18)
+- `POST /api/stt` (multipart `audio`, optional `language`): Groq Whisper behind the `STTEngine` adapter
+  (`src/lib/stt/index.ts`), counts one `ai_requests_per_day`, maps provider 429 to "free AI quota used up".
+- `useSpeechInput`: Web Speech API first, MediaRecorder + `/api/stt` otherwise. Mic on the research idea, on notes
+  (text + optional audio clip kept in Storage) and on the commentary; quiz answers use it in M8.
+
+Decisions:
+- Upload limit is **4 MB**, not Whisper's 25 MB: Vercel Hobby rejects request bodies over 4.5 MB (≈15 min of Opus audio).
+- STT usage is logged in `llm_usage` with provider `groq-whisper`, so it doesn't eat into the LLM router's Groq counters.

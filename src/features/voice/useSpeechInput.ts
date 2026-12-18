@@ -28,11 +28,11 @@ function canRecord() {
   return typeof window !== "undefined" && typeof MediaRecorder !== "undefined" && Boolean(navigator.mediaDevices?.getUserMedia);
 }
 
-export const STT_MAX_BYTES = 25 * 1024 * 1024;
+export const STT_MAX_BYTES = 4 * 1024 * 1024; // Vercel request body cap (see src/lib/stt/index.ts)
 
 /** Sends recorded audio to the Whisper fallback route. */
 export async function transcribeBlob(blob: Blob): Promise<string> {
-  if (blob.size > STT_MAX_BYTES) throw new Error("Recording is too long (25 MB max)");
+  if (blob.size > STT_MAX_BYTES) throw new Error("Recording is too long (4 MB max)");
   const form = new FormData();
   form.append("audio", blob, "speech.webm");
   const res = await fetch("/api/stt", { method: "POST", body: form });

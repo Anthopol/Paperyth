@@ -61,10 +61,12 @@ node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
 ### 3. Supabase (database, auth, storage)
 
 1. Go to https://supabase.com, create a free project and pick the region closest to your users. Save the database password.
-2. **API keys** (Project Settings → API / API Keys):
-   - Project URL → `NEXT_PUBLIC_SUPABASE_URL`
-   - `anon` / publishable key → `NEXT_PUBLIC_SUPABASE_ANON_KEY` (safe in the browser; RLS protects data)
-   - `service_role` / secret key → `SUPABASE_SERVICE_ROLE_KEY` (**server only**. Never put it in a `NEXT_PUBLIC_` variable.)
+2. **API keys** (Project Settings → API Keys; the Project URL is under Data API or the Connect button):
+   - Project URL (`https://<ref>.supabase.co`) → `NEXT_PUBLIC_SUPABASE_URL`
+   - **Publishable key** (`sb_publishable_…`) → `NEXT_PUBLIC_SUPABASE_ANON_KEY` (safe in the browser; RLS protects data)
+   - **Secret key** (`sb_secret_…`, reveal or create one under "Secret keys") → `SUPABASE_SERVICE_ROLE_KEY`
+     (**server only**. Never put it in a `NEXT_PUBLIC_` variable.)
+   - Older projects can use the **Legacy API Keys** tab instead (`anon` and `service_role`). Use one set, not a mix.
 3. **Run the migration.** Use either of these:
    - SQL Editor → New query → paste all of `supabase/migrations/0001_init.sql` → Run.
    - Or the CLI: `npx supabase login`, `npx supabase link --project-ref <your-ref>`, `npx supabase db push`.

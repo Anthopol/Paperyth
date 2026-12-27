@@ -16,9 +16,10 @@ Keep a private note open while you work: you'll collect keys in one place, then 
 ## 2. Supabase
 
 - [ ] Create a free project at https://supabase.com. Pick the region nearest your users and save the database password.
-- [ ] Project Settings → API: copy the Project URL into `NEXT_PUBLIC_SUPABASE_URL`.
-- [ ] Copy the `anon` / publishable key into `NEXT_PUBLIC_SUPABASE_ANON_KEY`.
-- [ ] Copy the `service_role` / secret key into `SUPABASE_SERVICE_ROLE_KEY`. Server only: never put it in a `NEXT_PUBLIC_` variable.
+- [ ] Project Settings → Data API (or the Connect button): copy the Project URL (`https://<ref>.supabase.co`) into `NEXT_PUBLIC_SUPABASE_URL`.
+- [ ] Project Settings → API Keys: copy the **Publishable key** (`sb_publishable_…`) into `NEXT_PUBLIC_SUPABASE_ANON_KEY`.
+- [ ] Same page, **Secret keys** section: reveal (or create) a secret key (`sb_secret_…`) and copy it into `SUPABASE_SERVICE_ROLE_KEY`. Server only: never put it in a `NEXT_PUBLIC_` variable.
+      Older projects can instead use the **Legacy API Keys** tab: `anon` → `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `service_role` → `SUPABASE_SERVICE_ROLE_KEY`. Don't mix new and legacy keys.
 - [ ] SQL Editor: paste all of `supabase/migrations/0001_init.sql` and run it.
       If `create extension` fails, enable **vector** under Database → Extensions and run it again.
 - [ ] Table Editor lists `profiles`, `collections`, `syntheses`, `papers` and the other tables.

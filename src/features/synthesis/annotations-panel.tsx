@@ -72,7 +72,7 @@ function NoteCard({ a, active, onSelect, onChanged, onDeleted }: { a: Annotation
       <div className="flex items-start gap-2">
         {a.kind === "note" ? <MessageSquare className="mt-0.5 size-3.5 shrink-0 text-chart-2" /> : <Highlighter className="mt-0.5 size-3.5 shrink-0 text-warn" />}
         <blockquote className="line-clamp-3 flex-1 font-serif text-sm text-muted-foreground italic">“{a.anchor.quote.replace(/￼/g, "")}”</blockquote>
-        <Button size="icon-xs" variant="ghost" aria-label="Delete annotation" onClick={(e) => (e.stopPropagation(), void remove())}>
+        <Button size="icon-xs" variant="ghost" aria-label="Delete annotation" onClick={(e) => (e.stopPropagation(), remove())}>
           <Trash2 />
         </Button>
       </div>

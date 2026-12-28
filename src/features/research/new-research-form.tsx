@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowRight } from "lucide-react";
 import { toast } from "sonner";
@@ -52,8 +52,11 @@ export function NewResearchForm({ defaultLevel, defaultLength }: { defaultLevel:
   const [busy, setBusy] = useState(false);
   const [limit, setLimit] = useState<{ text: string; upgrade: boolean } | null>(null);
 
+  const submitting = useRef(false);
   async function submit(e: React.FormEvent) {
     e.preventDefault();
+    if (submitting.current) return;
+    submitting.current = true;
     setBusy(true);
     setLimit(null);
     try {
@@ -69,6 +72,7 @@ export function NewResearchForm({ defaultLevel, defaultLength }: { defaultLevel:
       });
       router.push(`/research/${id}`);
     } catch (err) {
+      submitting.current = false;
       setBusy(false);
       if (err instanceof ApiError && err.code === "limit_reached") {
         setLimit({ text: err.message, upgrade: canUpgrade(err) });
@@ -156,14 +160,14 @@ export function NewResearchForm({ defaultLevel, defaultLength }: { defaultLevel:
         </p>
       )}
 
-      <Button type="submit" size="lg" disabled={busy || topic.trim().length < 3} aria-busy={busy}>
-        {busy ? (
-          <BusyLabel words={["Starting", "Reading your idea", "Opening your workspace"]} />
-        ) : (
-          <>
-            Find papers <ArrowRight />
-          </>
-        )}
+      <Button
+        type="submit"
+        size="lg"
+        pending={busy}
+        disabled={topic.trim().length < 3}
+        busyContent={<BusyLabel words={["Starting", "Reading your idea", "Opening your workspace"]} />}
+      >
+        Find papers <ArrowRight />
       </Button>
     </form>
   );

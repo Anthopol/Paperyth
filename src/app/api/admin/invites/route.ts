@@ -1,14 +1,8 @@
-import { randomBytes } from "node:crypto";
 import { json, parseBody } from "@/lib/api";
 import { withAdmin } from "@/lib/admin/guard";
 import { inviteSchema } from "@/lib/validation/admin";
 import { getSetting } from "@/lib/settings";
-import { sendEmail } from "@/lib/email/send";
-import { env } from "@/lib/env";
-
-function inviteCode() {
-  return randomBytes(6).toString("base64url").toUpperCase().replace(/[^A-Z0-9]/g, "X").slice(0, 8);
-}
+import { inviteByEmail, inviteCode } from "@/lib/admin/invites";
 
 /** Invites, waitlist and the invite-only switch. */
 export const GET = withAdmin(async ({ db }) => {
@@ -20,15 +14,20 @@ export const GET = withAdmin(async ({ db }) => {
   return json({ invites: invites ?? [], waitlist: waitlist ?? [], inviteOnly });
 });
 
-/** Creates an invite code; emails it when an address is given. */
+/**
+ * Creates an invite code; emails it when an address is given. Inviting the
+ * same address again reuses its open invite (no second email within 10 min).
+ */
 export const POST = withAdmin(async ({ req, db, user, profile, audit }) => {
   const body = await parseBody(req, inviteSchema);
-  const code = inviteCode();
-  const email = body.email?.toLowerCase() ?? null;
-  const { data, error } = await db.from("invites").insert({ email, code, invited_by: user.id }).select("*").single();
+  const inviterName = profile.display_name ?? "The Paperyth team";
+  if (body.email) {
+    const r = await inviteByEmail(db, { email: body.email, invitedBy: user.id, inviterName });
+    if (r.status !== "duplicate") await audit(r.status === "created" ? "invite.created" : "invite.resent", r.invite.email ?? r.invite.code, { emailed: r.emailed });
+    return json({ invite: r.invite, emailed: r.emailed, status: r.status }, r.status === "created" ? 201 : 200);
+  }
+  const { data, error } = await db.from("invites").insert({ email: null, code: inviteCode(), invited_by: user.id }).select("*").single();
   if (error) throw error;
-  let emailed = false;
-  if (email) emailed = (await sendEmail(email, "invite", { inviterName: profile.display_name ?? "The Paperyth team", code, signInUrl: `${env.appUrl()}/sign-in?invite=${code}` })).ok;
-  await audit("invite.created", email ?? code, { emailed });
-  return json({ invite: data, emailed }, 201);
+  await audit("invite.created", (data as { code: string }).code, { emailed: false });
+  return json({ invite: data, emailed: false, status: "created" }, 201);
 });

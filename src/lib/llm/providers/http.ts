@@ -25,6 +25,7 @@ export async function postJson(url: string, body: unknown, headers: Record<strin
       signal: ctrl.signal,
     });
   } catch (e) {
+    if (signal?.aborted) throw new ProviderError("timeout: the model took too long", 408, true);
     throw new ProviderError(`network: ${(e as Error).message}`, null, true);
   } finally {
     clearTimeout(timer);

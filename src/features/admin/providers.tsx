@@ -9,6 +9,7 @@ import { Switch } from "@/components/ui/switch";
 import { AdminPage, Section } from "./ui";
 import { adminCall, useAdmin } from "./use-admin";
 
+import { useAction } from "@/lib/browser/use-action";
 type Row = {
   id: string;
   provider: string;
@@ -132,6 +133,7 @@ export function Providers() {
       reload();
     }
   }
+  const addAction = useAction(add);
   return (
     <AdminPage title="AI providers and models" kicker="router">
       <p className="max-w-3xl text-sm text-muted-foreground">
@@ -145,9 +147,9 @@ export function Providers() {
         ))}
       </div>
       <Section title="add a provider row">
-        <form className="flex max-w-md gap-2" onSubmit={add}>
+        <form className="flex max-w-md gap-2" onSubmit={addAction.onSubmit}>
           <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="groq, gemini, openrouter…" className="font-mono" aria-label="Provider name" />
-          <Button type="submit" disabled={name.trim().length < 2}>
+          <Button type="submit" pending={addAction.pending} disabled={name.trim().length < 2}>
             <Plus /> Add
           </Button>
         </form>

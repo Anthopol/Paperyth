@@ -7,6 +7,7 @@ import { createClient } from "@/lib/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
+import { useAction } from "@/lib/browser/use-action";
 type Factor = { id: string; factor_type: string; status: string; friendly_name?: string };
 
 /**
@@ -51,6 +52,7 @@ export function MfaVerify({ onVerified, children }: { onVerified: () => void; ch
     await supabase.auth.refreshSession();
     onVerified();
   }
+  const verifyTotpAction = useAction(verifyTotp);
 
   if (factors === null) return <p className="meta">loading…</p>;
 
@@ -68,12 +70,12 @@ export function MfaVerify({ onVerified, children }: { onVerified: () => void; ch
           )}
         </>
       ) : totp ? (
-        <form onSubmit={verifyTotp} className="space-y-2">
+        <form onSubmit={verifyTotpAction.onSubmit} className="space-y-2">
           <label className="text-sm" htmlFor="totp">
             <Smartphone className="mr-1 inline size-4" /> 6-digit code from your authenticator app
           </label>
           <Input id="totp" autoFocus inputMode="numeric" autoComplete="one-time-code" value={code} onChange={(e) => setCode(e.target.value)} className="font-mono tracking-widest" />
-          <Button type="submit" className="w-full" disabled={busy || code.length < 6}>
+          <Button type="submit" pending={verifyTotpAction.pending} className="w-full" disabled={busy || code.length < 6}>
             Verify
           </Button>
           {webauthn && (

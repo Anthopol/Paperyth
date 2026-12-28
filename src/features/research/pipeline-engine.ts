@@ -122,7 +122,7 @@ export class PipelineEngine {
       try {
         const intent = [s.collection.topic, s.collection.thesis ?? "", ...(s.collection.plan?.concepts ?? [])].join(". ");
         const vecs = await embedTexts([intent, ...candidates.map((c) => `${c.title}. ${c.abstract}`)], {
-          onModelProgress: (p) => this.set({ activity: `Loading the on-device reading model… ${Math.round(p)}%` }),
+          onModelProgress: (p) => this.set({ activity: `Getting the paper-ranking model ready (first time only) · ${Math.round(p)}%…` }),
         });
         body = { intentEmbedding: vecs[0], embeddings: Object.fromEntries(candidates.map((c, i) => [c.id, vecs[i + 1]])) };
       } catch {

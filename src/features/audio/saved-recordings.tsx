@@ -13,7 +13,7 @@ type Usage = { usedBytes: number; limitBytes: number | null };
 const mb = (b: number) => `${(b / 1024 / 1024).toFixed(1)} MB`;
 const mmss = (s: number) => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, "0")}`;
 
-function Recording({ a, onDelete }: { a: Asset; onDelete: () => void }) {
+function Recording({ a, onDelete }: { a: Asset; onDelete: () => Promise<void> | void }) {
   const [url, setUrl] = useState<string | null>(null);
   const ref = useRef<HTMLAudioElement>(null);
   const last = useRef(0);

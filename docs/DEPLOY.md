@@ -21,6 +21,7 @@ Keep a private note open while you work: you'll collect keys in one place, then 
 - [x] Same page, **Secret keys** section: reveal (or create) a secret key (`sb_secret_…`) and copy it into `SUPABASE_SERVICE_ROLE_KEY`. Server only: never put it in a `NEXT_PUBLIC_` variable.
       Older projects can instead use the **Legacy API Keys** tab: `anon` → `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `service_role` → `SUPABASE_SERVICE_ROLE_KEY`. Don't mix new and legacy keys.
 - [x] SQL Editor: paste all of `supabase/migrations/0001_init.sql` and run it.
+- [ ] SQL Editor: paste all of `supabase/migrations/0002_reliability.sql` and run it (one open invite per email; a column for plan-change errors). Safe to run more than once.
       If `create extension` fails, enable **vector** under Database → Extensions and run it again.
 - [x] Table Editor lists `profiles`, `collections`, `syntheses`, `papers` and the other tables.
 - [x] Storage has an `audio` bucket that is **not** public.

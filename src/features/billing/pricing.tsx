@@ -108,7 +108,7 @@ export function Pricing({ signedIn, currentPlan }: { signedIn: boolean; currentP
                     Current plan
                   </Button>
                 ) : price ? (
-                  <Button className="w-full" disabled={busy !== null} onClick={() => choose(price)}>
+                  <Button className="w-full" pending={busy === price.id} disabled={busy !== null} onClick={() => choose(price)}>
                     {busy === price.id ? "Opening checkout…" : signedIn ? `Choose ${p.name}` : "Sign in to choose"}
                   </Button>
                 ) : null}

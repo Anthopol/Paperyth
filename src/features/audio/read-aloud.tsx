@@ -78,10 +78,18 @@ function MiniPlayer({ session, title, onClose, ownerType, ownerId, onSaved }: { 
   const [busy, setBusy] = useState<string | null>(null);
 
   async function render(kind: "download" | "cloud") {
-    setBusy("Preparing audio…");
+    setBusy("Preparing your MP3…");
     try {
-      const out = await engine.renderMp3((d, t) => setBusy(`Generating ${d}/${t}…`));
-      setBusy("Encoding MP3…");
+      const t0 = Date.now();
+      let d0: number | null = null;
+      const out = await engine.renderMp3((d, t) => {
+        d0 ??= d; // parts already generated while listening don't count toward the speed
+        const pct = t ? Math.floor((d / t) * 100) : 0;
+        const rate = (d - d0) / Math.max(1, (Date.now() - t0) / 1000);
+        const left = rate > 0 && d - d0 >= 3 ? (t - d) / rate : null;
+        setBusy(`Preparing your MP3 · ${pct}%${left !== null ? ` · about ${left < 90 ? `${Math.max(5, Math.round(left / 5) * 5)} s` : `${Math.round(left / 60)} min`} left` : ""}`);
+      });
+      setBusy("Finishing the file…");
       const blob = new Blob([out.bytes.slice().buffer as ArrayBuffer], { type: "audio/mpeg" });
       if (kind === "download") {
         const a = document.createElement("a");
@@ -129,7 +137,9 @@ function MiniPlayer({ session, title, onClose, ownerType, ownerId, onSaved }: { 
           <p className="truncate font-serif text-sm">{headings[s.chapter] ?? title}</p>
           <p className="meta truncate" aria-live="polite">
             {s.status === "loading"
-              ? `loading voice model${s.modelPct !== null && s.modelPct < 100 ? ` · ${Math.round(s.modelPct)}%` : ""}…`
+              ? s.modelMb
+                ? `getting the voice ready (first time only) · ${Math.round(s.modelMb.loaded)} of ${Math.round(s.modelMb.total)} MB`
+                : "starting the voice…"
               : s.status === "buffering"
                 ? "generating speech…"
                 : s.status === "error"
@@ -172,7 +182,7 @@ function MiniPlayer({ session, title, onClose, ownerType, ownerId, onSaved }: { 
             <X />
           </Button>
         </div>
-        {busy && <p className="meta w-full">{busy} keep this tab open.</p>}
+        {busy && <p className="meta w-full">{busy} · keep this tab open</p>}
       </div>
     </div>
   );
@@ -238,7 +248,7 @@ export function ReadAloud({ ownerType, ownerId, title }: { ownerType: OwnerType;
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
             <DialogTitle>Listen</DialogTitle>
-            <DialogDescription>Speech is generated on this device. The first time, the voice model (about 90 MB) downloads once.</DialogDescription>
+            <DialogDescription>Speech is generated on this device. The first time, the voice downloads once (about 90 MB; a faster 320 MB version on computers with a strong graphics card and fast internet). After that it starts in seconds.</DialogDescription>
           </DialogHeader>
           <fieldset className="grid grid-cols-2 gap-2">
             <legend className="sr-only">Mode</legend>

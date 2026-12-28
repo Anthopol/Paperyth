@@ -15,6 +15,7 @@ import { BusyLabel } from "@/components/busy-label";
 import { authorLine, SourceBadge } from "@/features/papers/badges";
 import type { CollectionPaper, ResearchState } from "./types";
 
+import { useAction } from "@/lib/browser/use-action";
 type SearchResult = {
   id: string;
   title: string;
@@ -64,7 +65,7 @@ function PaperCard({ p, onToggle, busy }: { p: CollectionPaper; onToggle: () => 
   );
 }
 
-export function CurateBoard({ state, onChanged, onWrite, writing = false }: { state: ResearchState; onChanged: () => Promise<unknown>; onWrite: () => void; writing?: boolean }) {
+export function CurateBoard({ state, onChanged, onWrite, writing = false }: { state: ResearchState; onChanged: () => Promise<unknown>; onWrite: () => Promise<void> | void; writing?: boolean }) {
   const id = state.collection.id;
   const [busy, setBusy] = useState<string | null>(null);
   const [query, setQuery] = useState("");
@@ -108,6 +109,7 @@ export function CurateBoard({ state, onChanged, onWrite, writing = false }: { st
       setSearching(false);
     }
   }
+  const searchMoreAction = useAction(searchMore);
 
   async function onFile(file: File | undefined) {
     if (!file) return;
@@ -156,14 +158,14 @@ export function CurateBoard({ state, onChanged, onWrite, writing = false }: { st
             {active.length} papers · {fulltext} full text · {active.length - fulltext} abstract only · keep 3–30
           </p>
         </div>
-        <Button size="lg" onClick={onWrite} disabled={active.length < 3 || busy !== null || writing} aria-busy={writing}>
-          {writing ? (
-            <BusyLabel words={["Locking in your papers", "Preparing the notes", "Starting the draft"]} />
-          ) : (
-            <>
-              <PenLine /> Write synthesis
-            </>
-          )}
+        <Button
+          size="lg"
+          onClick={onWrite}
+          pending={writing}
+          disabled={active.length < 3 || busy !== null}
+          busyContent={<BusyLabel words={["Locking in your papers", "Preparing the notes", "Starting the draft"]} />}
+        >
+          <PenLine /> Write synthesis
         </Button>
       </div>
 
@@ -188,9 +190,9 @@ export function CurateBoard({ state, onChanged, onWrite, writing = false }: { st
       <div className="grid gap-4 md:grid-cols-2">
         <div className="rounded-lg border bg-card p-3.5">
           <p className="kicker mb-2">search for more</p>
-          <form onSubmit={searchMore} className="flex gap-2">
+          <form onSubmit={searchMoreAction.onSubmit} className="flex gap-2">
             <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="e.g. Oba Ovonramwen exile" />
-            <Button type="submit" variant="outline" disabled={searching}>
+            <Button type="submit" pending={searchMoreAction.pending} variant="outline" disabled={searching}>
               {searching ? <Loader2 className="animate-spin" /> : <Search />}
             </Button>
           </form>

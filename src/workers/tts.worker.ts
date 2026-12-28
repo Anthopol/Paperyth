@@ -1,14 +1,15 @@
 /// <reference lib="webworker" />
 /**
  * Text-to-speech on the device: Kokoro-82M (ONNX) via kokoro-js. WebGPU when
- * available, otherwise WASM. Also encodes finished audio to MP3 (lamejs).
+ * the page allows it, otherwise WASM. Also encodes finished audio to MP3
+ * (lamejs). Several of these workers can run side by side (see kokoro-browser.ts).
  */
 import { KokoroTTS } from "kokoro-js";
 import { Mp3Encoder } from "@breezystack/lamejs";
 import { floatTo16 } from "../lib/audio/pcm";
 
 type Req =
-  | { id: number; type: "load" }
+  | { id: number; type: "load"; allowGpu?: boolean }
   | { id: number; type: "speak"; text: string; voice: string; speed?: number }
   | { id: number; type: "mp3"; chunks: Float32Array[]; sampleRate: number; kbps?: number };
 
@@ -16,13 +17,24 @@ const post = (m: unknown, transfer: Transferable[] = []) => (self as unknown as 
 
 let model: Promise<{ tts: KokoroTTS; device: string }> | null = null;
 
-function load() {
+function load(allowGpu: boolean) {
   if (!model) {
-    const progress_callback = (p: { status?: string; progress?: number }) => {
-      if (p.status === "progress" && typeof p.progress === "number") post({ id: -1, progress: p.progress });
+    // One overall figure across all model files (bytes), not a counter per file.
+    const files = new Map<string, { loaded: number; total: number }>();
+    let last = 0;
+    const progress_callback = (p: { status?: string; file?: string; loaded?: number; total?: number }) => {
+      if (p.status !== "progress" || !p.file || !p.total) return;
+      files.set(p.file, { loaded: p.loaded ?? 0, total: p.total });
+      const now = Date.now();
+      if (now - last < 150) return; // keep the UI calm
+      last = now;
+      let loaded = 0;
+      let total = 0;
+      files.forEach((f) => ((loaded += f.loaded), (total += f.total)));
+      post({ id: -1, loaded, total });
     };
     const id = "onnx-community/Kokoro-82M-v1.0-ONNX";
-    const hasGpu = typeof navigator !== "undefined" && "gpu" in navigator;
+    const hasGpu = allowGpu && typeof navigator !== "undefined" && "gpu" in navigator;
     model = (async () => {
       if (hasGpu) {
         try {
@@ -65,10 +77,10 @@ self.onmessage = async (e: MessageEvent<Req>) => {
   const m = e.data;
   try {
     if (m.type === "load") {
-      const { device } = await load();
+      const { device } = await load(m.allowGpu !== false);
       post({ id: m.id, device });
     } else if (m.type === "speak") {
-      const { tts } = await load();
+      const { tts } = await load(false);
       const audio = await tts.generate(m.text, { voice: m.voice as "af_heart", speed: m.speed ?? 1 }); // any Kokoro voice id from the UI list
       const samples = audio.audio as Float32Array;
       post({ id: m.id, samples, sampleRate: audio.sampling_rate }, [samples.buffer]);

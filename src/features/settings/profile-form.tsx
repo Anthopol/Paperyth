@@ -10,6 +10,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { NativeSelect } from "@/components/native-select";
 
+import { useAction } from "@/lib/browser/use-action";
 export function ProfileForm({ profile, email }: { profile: Profile & { bio?: string | null }; email: string | null }) {
   const router = useRouter();
   const [form, setForm] = useState({
@@ -38,9 +39,10 @@ export function ProfileForm({ profile, email }: { profile: Profile & { bio?: str
       toast.error(b.issues?.[0]?.message ?? b.message ?? "Couldn't save");
     }
   }
+  const saveAction = useAction(save);
 
   return (
-    <form onSubmit={save} className="space-y-5">
+    <form onSubmit={saveAction.onSubmit} className="space-y-5">
       <p className="meta">signed in as {email}</p>
       <div className="grid gap-4 md:grid-cols-2">
         <div className="space-y-1.5">
@@ -73,7 +75,7 @@ export function ProfileForm({ profile, email }: { profile: Profile & { bio?: str
           </NativeSelect>
         </div>
       </div>
-      <Button type="submit" disabled={saving}>
+      <Button type="submit" pending={saveAction.pending} disabled={saving}>
         {saving ? "Saving…" : "Save"}
       </Button>
     </form>

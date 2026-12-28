@@ -7,6 +7,7 @@ import { createClient } from "@/lib/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
+import { useAction } from "@/lib/browser/use-action";
 type PasskeyItem = { id: string; friendly_name?: string; created_at: string; last_used_at?: string };
 type FactorItem = { id: string; factor_type: string; friendly_name?: string; status: string; created_at: string };
 
@@ -129,6 +130,7 @@ export function MfaSection({ onChange, compact }: { onChange?: (factors: FactorI
     setCode("");
     load();
   }
+  const verifyTotpAction = useAction(verifyTotp);
 
   async function addWebauthn() {
     setBusy(true);
@@ -171,14 +173,14 @@ export function MfaSection({ onChange, compact }: { onChange?: (factors: FactorI
       )}
 
       {totp ? (
-        <form onSubmit={verifyTotp} className="space-y-3 rounded-md border p-3">
+        <form onSubmit={verifyTotpAction.onSubmit} className="space-y-3 rounded-md border p-3">
           <p className="text-sm">Scan this with Google Authenticator, 1Password, Authy or similar, then enter the 6-digit code.</p>
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src={totp.qr} alt="Authenticator QR code" className="size-44 rounded bg-white p-2" />
           <p className="meta break-all">secret: {totp.secret}</p>
           <div className="flex gap-2">
             <Input inputMode="numeric" autoComplete="one-time-code" value={code} onChange={(e) => setCode(e.target.value)} placeholder="123456" className="max-w-36 font-mono tracking-widest" />
-            <Button type="submit" disabled={busy || code.length < 6}>
+            <Button type="submit" pending={verifyTotpAction.pending} disabled={busy || code.length < 6}>
               Verify
             </Button>
             <Button type="button" variant="ghost" onClick={() => setTotp(null)}>

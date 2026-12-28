@@ -25,6 +25,8 @@ type Sub = {
 };
 
 const LIVE = ["active", "past_due", "incomplete"];
+/** An unpaid checkout for the same price is reused for this long (Paystack links stay valid). */
+export const CHECKOUT_REUSE_MS = 30 * 60_000;
 
 /** Throws 404 unless payments are switched on (checkout, pricing and the billing page). */
 export async function requirePayments() {
@@ -116,7 +118,32 @@ export async function activate(
   };
   if (sub) await must(db.from("subscriptions").update(patch).eq("id", sub.id));
   else await must(db.from("subscriptions").insert({ user_id: o.userId, gateway: o.gateway, ...patch }));
+  if (o.subscriptionCode) await retireOtherSubs(db, o.userId, o.gateway, o.subscriptionCode);
   await setUserPlan(db, o.userId, { plan_id: o.price.plan_id, status: "active", current_period_end: o.periodEnd.toISOString() });
+}
+
+/**
+ * After a plan change the old subscription would keep renewing at the gateway
+ * and charge the card twice. Stops every other live subscription of the user,
+ * at the gateway and here. A gateway error is kept on the row for the admin
+ * (the new plan still applies; the webhook for the old one is then ignored).
+ */
+async function retireOtherSubs(db: Db, userId: string, gateway: string, keepCode: string) {
+  const { data } = await db.from("subscriptions").select("*").eq("user_id", userId).in("status", LIVE);
+  const others = ((data as Sub[] | null) ?? []).filter((x) => x.gateway_subscription_id !== keepCode);
+  for (const old of others) {
+    let error: string | null = null;
+    if (old.gateway_subscription_id) {
+      try {
+        const gw = getGateway(old.gateway ?? gateway);
+        if (!gw) throw new Error("gateway unconfigured");
+        await gw.cancelSubscription(old.gateway_subscription_id);
+      } catch (e) {
+        error = (e as Error).message.slice(0, 300);
+      }
+    }
+    await must(db.from("subscriptions").update({ status: "canceled", cancel_at_period_end: true, ...(error ? { last_error: error } : {}) }).eq("id", old.id));
+  }
 }
 
 /** Back to Free; the user keeps their admin overrides. */
@@ -277,10 +304,23 @@ export async function startCheckout(user: { id: string; email: string | null }, 
   const { data: up } = await db.from("user_plans").select("plan_id, status").eq("user_id", user.id).maybeSingle();
   const cur = up as { plan_id: string; status: string } | null;
   if (cur?.plan_id === price.plan_id && cur.status === "active") throw new HttpError(409, "already_subscribed", "You're already on this plan");
+  // A double click, a second tab or a retry reuses the open checkout, so there is only ever one payment to make.
+  const since = new Date(Date.now() - CHECKOUT_REUSE_MS).toISOString();
+  const { data: open } = await db
+    .from("payments")
+    .select("reference, raw, created_at")
+    .eq("user_id", user.id)
+    .eq("plan_price_id", price.id)
+    .eq("status", "pending")
+    .gte("created_at", since)
+    .order("created_at", { ascending: false })
+    .limit(1);
+  const reuse = ((open ?? []) as { reference: string; raw: { checkout_url?: string } | null }[])[0];
+  if (reuse?.raw?.checkout_url) return { url: reuse.raw.checkout_url, reference: reuse.reference, reused: true };
   const callbackUrl = `${env.appUrl().replace(/\/$/, "")}/settings/billing/callback`;
   const { url, reference } = await gw.createCheckout({ user: { id: user.id, email: user.email }, planPrice: price, interval: price.interval, callbackUrl });
-  await must(db.from("payments").insert({ user_id: user.id, gateway: price.gateway, reference, amount_minor: price.amount_minor, currency: price.currency, status: "pending", plan_price_id: price.id }));
-  return { url, reference };
+  await must(db.from("payments").insert({ user_id: user.id, gateway: price.gateway, reference, amount_minor: price.amount_minor, currency: price.currency, status: "pending", plan_price_id: price.id, raw: { checkout_url: url }, created_at: new Date().toISOString() }));
+  return { url, reference, reused: false };
 }
 
 /** The callback page: verifies a reference with the gateway and applies it (safe to repeat). */

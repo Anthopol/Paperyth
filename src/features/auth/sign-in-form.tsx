@@ -10,6 +10,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Separator } from "@/components/ui/separator";
 
+import { useAction } from "@/lib/browser/use-action";
 const INVITE_COOKIE = "paperyth_invite";
 
 function rememberInvite(code: string) {
@@ -57,6 +58,7 @@ export function SignInForm(props: { next: string; error: string | null; inviteOn
     if (error) toast.error(error.message);
     else setSent(true);
   }
+  const magicAction = useAction(magic);
 
   async function passkey() {
     setBusy("passkey");
@@ -92,6 +94,7 @@ export function SignInForm(props: { next: string; error: string | null; inviteOn
     if (res.ok) toast.success("You're on the waitlist. We'll email you an invite.");
     else toast.error("Couldn't join the waitlist. Check the email address.");
   }
+  const joinWaitlistAction = useAction(joinWaitlist);
 
   if (sent) {
     return (
@@ -139,12 +142,12 @@ export function SignInForm(props: { next: string; error: string | null; inviteOn
         <Separator className="flex-1" />
       </div>
 
-      <form onSubmit={magic} className="space-y-2">
+      <form onSubmit={magicAction.onSubmit} className="space-y-2">
         <Label htmlFor="email" className="sr-only">
           Email
         </Label>
         <Input id="email" type="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@example.com" autoComplete="username webauthn" />
-        <Button type="submit" className="w-full" disabled={busy !== null}>
+        <Button type="submit" pending={magicAction.pending} className="w-full" disabled={busy !== null}>
           <Mail /> {busy === "email" ? "Sending…" : "Email me a sign-in link"}
         </Button>
       </form>
@@ -156,9 +159,9 @@ export function SignInForm(props: { next: string; error: string | null; inviteOn
               No invite? Join the waitlist
             </button>
           ) : (
-            <form onSubmit={joinWaitlist} className="flex gap-2">
+            <form onSubmit={joinWaitlistAction.onSubmit} className="flex gap-2">
               <Input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@example.com" />
-              <Button type="submit" variant="secondary">
+              <Button type="submit" pending={joinWaitlistAction.pending} variant="secondary">
                 Join
               </Button>
             </form>

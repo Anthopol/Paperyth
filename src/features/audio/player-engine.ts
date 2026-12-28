@@ -3,13 +3,15 @@
 import type { Item, Speaker } from "@/lib/audio/narration";
 import { chapterStarts } from "@/lib/audio/narration";
 import { silence, wavBlob } from "@/lib/audio/pcm";
-import { encodeMp3, loadTTS, onModelProgress, speak } from "@/lib/tts/kokoro-browser";
+import { encodeMp3, loadTTS, onModelProgress, speak, ttsParallelism } from "@/lib/tts/kokoro-browser";
 
 export type PlayerStatus = "idle" | "loading" | "buffering" | "playing" | "paused" | "ended" | "error";
 
 export type PlayerState = {
   status: PlayerStatus;
   modelPct: number | null;
+  /** First-time download, in MB (null once cached or loaded). */
+  modelMb: { loaded: number; total: number } | null;
   device: string | null;
   index: number;
   /** Seconds into the current item. */
@@ -28,7 +30,26 @@ export type PlayerState = {
 type Clip = { samples: Float32Array; rate: number; url: string; dur: number };
 
 const GAP = 0.25;
-const LOOKAHEAD = 3;
+/** Items generated ahead of the one playing (at least two per speech worker). */
+const lookahead = () => Math.max(3, ttsParallelism() * 2);
+/** The very first clip is kept short so sound starts within a second or two. */
+const FIRST_CLIP_CHARS = 140;
+
+/** Splits a long first item at its first sentence (or comma) so playback starts sooner. Exported for tests. */
+export function splitFirst(items: Item[]): Item[] {
+  const first = items[0];
+  if (!first || first.text.length <= FIRST_CLIP_CHARS) return items;
+  const t = first.text;
+  let cut = -1;
+  const m = /[.!?]["')\]]*\s/.exec(t.slice(40));
+  if (m && m.index + 40 < t.length - 20) cut = m.index + 40 + m[0].length;
+  else {
+    const c = t.indexOf(", ", 60);
+    if (c > 0 && c < t.length - 20) cut = c + 2;
+  }
+  if (cut <= 0) return items;
+  return [{ ...first, text: t.slice(0, cut).trim() }, { ...first, text: t.slice(cut).trim() }, ...items.slice(1)];
+}
 
 /**
  * Plays a script on the device: generates speech chunk by chunk a few items
@@ -39,13 +60,13 @@ export class PlayerEngine {
   private items: Item[] = [];
   private clips = new Map<number, Clip>();
   private audio: HTMLAudioElement | null = null;
-  private generating = false;
+  private inflight = new Set<number>();
   private disposed = false;
   private wantAll = false;
   private listeners = new Set<() => void>();
   private saveTimer: ReturnType<typeof setInterval> | null = null;
   private unsubProgress: (() => void) | null = null;
-  state: PlayerState = { status: "idle", modelPct: null, device: null, index: 0, offset: 0, items: 0, ready: 0, chapter: 0, position: 0, known: 0, speed: 1, scriptDone: false, error: null };
+  state: PlayerState = { status: "idle", modelPct: null, modelMb: null, device: null, index: 0, offset: 0, items: 0, ready: 0, chapter: 0, position: 0, known: 0, speed: 1, scriptDone: false, error: null };
 
   constructor(
     private opts: { voices: Record<Speaker, string>; chapterCount: number; storageKey?: string; version?: string },
@@ -88,9 +109,9 @@ export class PlayerEngine {
 
   /** Adds script items (podcast chapters arrive one at a time). */
   append(items: Item[], done = false) {
-    this.items.push(...items);
+    this.items.push(...(this.items.length === 0 ? splitFirst(items) : items));
     this.refresh({ scriptDone: done });
-    void this.generate();
+    this.generate();
     if (this.state.status === "buffering") void this.playIndex(this.state.index, this.state.offset);
   }
   finishScript() {
@@ -101,10 +122,10 @@ export class PlayerEngine {
   async start(resume = true) {
     if (this.disposed) return;
     this.set({ status: "loading", error: null });
-    this.unsubProgress = onModelProgress((p) => this.set({ modelPct: p }));
+    this.unsubProgress = onModelProgress((p) => this.set({ modelPct: (p.loaded / p.total) * 100, modelMb: { loaded: p.loaded / 1e6, total: p.total / 1e6 } }));
     try {
       const device = await loadTTS();
-      this.set({ device, modelPct: 100 });
+      this.set({ device, modelPct: 100, modelMb: null });
     } catch (e) {
       this.set({ status: "error", error: `The speech engine couldn't load: ${(e as Error).message}` });
       return;
@@ -132,34 +153,41 @@ export class PlayerEngine {
     }
   }
 
-  private async generate() {
-    if (this.generating) return;
-    this.generating = true;
+  /** The next item to generate: the playing one first, then the ones after it. */
+  private nextMissing(): number {
+    const limit = this.wantAll ? this.items.length : Math.min(this.items.length, this.state.index + 1 + lookahead());
+    for (let i = this.state.index; i < limit; i++) if (!this.clips.has(i) && !this.inflight.has(i)) return i;
+    if (this.wantAll) for (let i = 0; i < this.items.length; i++) if (!this.clips.has(i) && !this.inflight.has(i)) return i;
+    return -1;
+  }
+
+  /** Keeps every speech worker busy: up to ttsParallelism() items are generated at once. */
+  private generate() {
+    if (this.disposed || this.state.status === "error") return;
+    while (this.inflight.size < ttsParallelism()) {
+      const next = this.nextMissing();
+      if (next === -1) return;
+      this.inflight.add(next);
+      void this.produce(next).finally(() => {
+        this.inflight.delete(next);
+        this.generate();
+      });
+    }
+  }
+
+  private async produce(i: number) {
+    const it = this.items[i];
     try {
-      for (;;) {
-        if (this.disposed) return;
-        const limit = this.wantAll ? this.items.length : Math.min(this.items.length, this.state.index + 1 + LOOKAHEAD);
-        const missing = (from: number, to: number) => {
-          for (let i = from; i < to; i++) if (!this.clips.has(i)) return i;
-          return -1;
-        };
-        let next = missing(this.state.index, limit);
-        if (next === -1 && this.wantAll) next = missing(0, this.items.length);
-        if (next === -1) return;
-        const it = this.items[next];
-        const r = await speak(it.text, this.opts.voices[it.speaker] ?? this.opts.voices.A);
-        if (this.disposed) return;
-        const pad = silence(GAP, r.sampleRate);
-        const samples = new Float32Array(r.samples.length + pad.length);
-        samples.set(r.samples);
-        this.clips.set(next, { samples, rate: r.sampleRate, url: URL.createObjectURL(wavBlob(samples, r.sampleRate)), dur: samples.length / r.sampleRate });
-        this.refresh();
-        if (this.state.status === "buffering" && next === this.state.index) void this.playIndex(this.state.index, this.state.offset);
-      }
+      const r = await speak(it.text, this.opts.voices[it.speaker] ?? this.opts.voices.A);
+      if (this.disposed) return;
+      const pad = silence(GAP, r.sampleRate);
+      const samples = new Float32Array(r.samples.length + pad.length);
+      samples.set(r.samples);
+      this.clips.set(i, { samples, rate: r.sampleRate, url: URL.createObjectURL(wavBlob(samples, r.sampleRate)), dur: samples.length / r.sampleRate });
+      this.refresh();
+      if (this.state.status === "buffering" && i === this.state.index) void this.playIndex(this.state.index, this.state.offset);
     } catch (e) {
-      this.set({ status: "error", error: (e as Error).message });
-    } finally {
-      this.generating = false;
+      if (!this.disposed) this.set({ status: "error", error: (e as Error).message });
     }
   }
 
@@ -174,7 +202,7 @@ export class PlayerEngine {
     }
     this.set({ index, offset });
     const clip = this.clips.get(index);
-    void this.generate();
+    this.generate();
     if (!clip) {
       this.refresh({ status: "buffering" });
       return;
@@ -245,7 +273,7 @@ export class PlayerEngine {
   /** Generates everything (if needed) and encodes one MP3 with chapter start times. */
   async renderMp3(onProgress: (done: number, total: number) => void): Promise<{ bytes: Uint8Array; duration: number; starts: number[] }> {
     this.wantAll = true;
-    void this.generate();
+    this.generate();
     await new Promise<void>((resolve, reject) => {
       const check = () => {
         onProgress(this.clips.size, this.items.length);

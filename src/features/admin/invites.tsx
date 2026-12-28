@@ -9,6 +9,7 @@ import { Switch } from "@/components/ui/switch";
 import { AdminPage, Section, Table, when } from "./ui";
 import { adminCall, useAdmin } from "./use-admin";
 
+import { useAction } from "@/lib/browser/use-action";
 type D = {
   invites: { id: string; email: string | null; code: string; used_at: string | null; created_at: string }[];
   waitlist: { id: string; email: string; note: string | null; created_at: string }[];
@@ -20,13 +21,16 @@ export function Invites() {
   const [email, setEmail] = useState("");
   async function create(e: React.FormEvent) {
     e.preventDefault();
-    const r = await adminCall<{ invite: { code: string }; emailed: boolean }>("/api/admin/invites", "POST", email ? { email } : {});
+    const r = await adminCall<{ invite: { code: string }; emailed: boolean; status: "created" | "duplicate" | "resent" }>("/api/admin/invites", "POST", email ? { email } : {});
     if (r) {
-      toast.success(r.emailed ? `Invite emailed (${r.invite.code})` : `Invite code ${r.invite.code}`);
+      if (r.status === "duplicate") toast.info(`Already invited a moment ago (${r.invite.code}): no second email sent`);
+      else if (r.status === "resent") toast.success(r.emailed ? `Reminder sent with the same code (${r.invite.code})` : `Couldn't email; the code is ${r.invite.code}`);
+      else toast.success(r.emailed ? `Invite emailed (${r.invite.code})` : email ? `Couldn't email; the code is ${r.invite.code}` : `Invite code ${r.invite.code}`);
       setEmail("");
       reload();
     }
   }
+  const createAction = useAction(create);
   return (
     <AdminPage title="Invites">
       {error && <p className="text-sm text-destructive">{error}</p>}
@@ -40,9 +44,9 @@ export function Invites() {
             <Switch checked={data.inviteOnly} onCheckedChange={async (v) => (await adminCall("/api/admin/settings", "PATCH", { key: "invite_only", value: Boolean(v) }, "Saved")) && reload()} />
           </label>
           <Section title="send an invite">
-            <form onSubmit={create} className="flex max-w-md gap-2">
+            <form onSubmit={createAction.onSubmit} className="flex max-w-md gap-2">
               <Input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="email (optional: leave empty for a code only)" />
-              <Button type="submit">Invite</Button>
+              <Button type="submit" pending={createAction.pending}>Invite</Button>
             </form>
           </Section>
           <Section title={`invites · ${data.invites.length}`}>

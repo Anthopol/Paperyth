@@ -69,6 +69,7 @@ node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
    - Older projects can use the **Legacy API Keys** tab instead (`anon` and `service_role`). Use one set, not a mix.
 3. **Run the migration.** Use either of these:
    - SQL Editor → New query → paste all of `supabase/migrations/0001_init.sql` → Run.
+   - Then the same for `supabase/migrations/0002_reliability.sql` (and any later numbered file, in order).
    - Or the CLI: `npx supabase login`, `npx supabase link --project-ref <your-ref>`, `npx supabase db push`.
 
    The migration turns on the `vector` (pgvector) and `pgcrypto` extensions itself. If it fails on `create extension`,
@@ -543,3 +544,29 @@ How to check (Paystack **test** keys only):
 - `GEMINI_MODEL` / `GROQ_MODEL` take a comma-separated list (e.g. `gemini-3.5-flash,gemini-3.5-flash-lite`).
 - The notes step writes its 2 papers per call in parallel.
 - Usage is now logged under the configured model ID (the one limits are counted by), not the served version.
+
+### 2026-12-28 — No double actions; faster read-aloud and pipeline
+
+- **Every button guards itself** (`src/components/ui/button-client.tsx`): when its onClick returns a promise, it is
+  disabled with a spinner until it settles, and extra clicks (even two in the same frame) are ignored. `pending` and
+  `busyContent` props cover forms and custom busy labels. Forms use `useAction` (`src/lib/browser/use-action.ts`).
+  `button.tsx` stays server-safe (re-exports the client Button and `buttonVariants`).
+- **Server-side, the same action can't happen twice:**
+  - Invites: one open invite per email (migration `0002_reliability.sql`, `src/lib/admin/invites.ts`). A repeat within
+    10 minutes sends nothing; later it re-sends the same code as a reminder. The waitlist invite uses the same path.
+  - New research: the same idea within 60 s returns the first research and uses no second credit.
+  - Checkout: an unpaid checkout for the same price is reused for 30 minutes, so two clicks or two tabs lead to one
+    Paystack payment.
+  - Plan change: the old subscription is disabled at Paystack when the new one starts (it would otherwise keep
+    renewing and charge twice). A refusal is stored in `subscriptions.last_error`.
+  - Already safe before: charges (idempotent by reference), webhooks (by event id), "already on this plan".
+- **Read aloud:** speech runs in a pool of up to 3 WASM workers (by cores/memory; 1–2 on phones), generating
+  sentences in parallel; the first clip is short so sound starts sooner. The 326 MB WebGPU model is only used on a
+  fast connection, otherwise the 92 MB one. Download progress is one figure ("41 of 92 MB"), and the MP3 export says
+  "Preparing your MP3 · 34% · about 2 min left" instead of "Generating 1/2xx".
+- **Pipeline:** notes are read 3 at a time per call. Each model gets a timeout sized to its answer (20–45 s) and every
+  call has a 50 s budget, so a chain of slow models can't overrun the 60 s route limit (the browser retries).
+  Sections stay sequential on purpose: each one is written from the previous section's summary.
+- Verified in Chromium against a production build: a double click on "Email me a sign-in link" sent one request.
+- Note: `npm run build:webpack` (local, low memory) doesn't run Tailwind (Next uses its Turbopack plugin); pages look
+  unstyled there. `npm run build` / Vercel use Turbopack and are styled.

@@ -80,9 +80,20 @@ describe("notes batch runner", () => {
     for (const [alias, pid] of [["P1", "pa"], ["P2", "pb"], ["P3", "pc"]]) db.table("collection_papers").push({ collection_id: CID, alias, paper_id: pid, document_id: null, status: "kept" });
   });
 
-  it("processes at most 2 AI notes per call, then finishes and writes cite links", async () => {
+  it("reads up to 3 papers per call in parallel, then finishes and writes cite links", async () => {
+    let running = 0;
+    let peak = 0;
+    const impl = llmMock.getMockImplementation();
+    llmMock.mockImplementation((async (...args: unknown[]) => {
+      running++;
+      peak = Math.max(peak, running);
+      await new Promise((r) => setTimeout(r, 10));
+      running--;
+      return (impl as (...a: unknown[]) => unknown)(...args);
+    }) as never);
     const r1 = await call(notesRoute as never, "POST", `/api/research/${CID}/notes`, {}, { id: CID });
-    expect(r1.body).toEqual({ done: 2, total: 3, remaining: 1 });
+    expect(r1.body).toEqual({ done: 3, total: 3, remaining: 0 });
+    expect(peak).toBeGreaterThan(1); // not one after the other
     const r2 = await call(notesRoute as never, "POST", `/api/research/${CID}/notes`, {}, { id: CID });
     expect(r2.body).toEqual({ done: 3, total: 3, remaining: 0 });
     const steps = db.table("jobs")[0].steps as { name: string; status: string }[];

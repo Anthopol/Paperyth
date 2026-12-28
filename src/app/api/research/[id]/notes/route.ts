@@ -7,11 +7,12 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { HttpError } from "@/lib/errors";
 
 export const maxDuration = 60;
-const PER_CALL = 2;
+/** Papers read at the same time per call (each is one AI request; all run in parallel). */
+const PER_CALL = 3;
 
 type Row = { alias: string; paper_id: string | null; document_id: string | null };
 
-/** Batch runner: writes notes for up to 2 kept papers per call, in parallel (cached notes are skipped). */
+/** Batch runner: writes notes for up to 3 kept papers per call, in parallel (cached notes are skipped). */
 export const POST = withUser<{ id: string }>(async ({ supabase, user, params }) => {
   const id = parseParams(params.id, uuid);
   const col = await loadCollection(supabase, id);

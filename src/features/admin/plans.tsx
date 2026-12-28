@@ -10,6 +10,7 @@ import { AdminPage, Section, Table } from "./ui";
 import { adminCall, useAdmin } from "./use-admin";
 import { EntitlementsForm } from "./user-detail";
 
+import { useAction } from "@/lib/browser/use-action";
 type Price = { id: string; gateway: string; currency: string; interval: string; amount_minor: number; gateway_plan_code: string | null; active: boolean };
 type Ent = Parameters<typeof EntitlementsForm>[0]["value"];
 type Plan = { id: string; name: string; description: string | null; entitlements: Ent; is_public: boolean; sort: number; active: boolean; users: number; prices: Price[] };
@@ -63,6 +64,7 @@ function PlanCard({ plan, onChange }: { plan: Plan; onChange: () => void }) {
       onChange();
     }
   }
+  const addPriceAction = useAction(addPrice);
   return (
     <div className="space-y-4 rounded-lg border p-4">
       <div className="flex flex-wrap items-center gap-3">
@@ -85,7 +87,7 @@ function PlanCard({ plan, onChange }: { plan: Plan; onChange: () => void }) {
             <PriceRow key={p.id + JSON.stringify(p)} p={p} onChange={onChange} />
           ))}
         </Table>
-        <form className="flex flex-wrap items-end gap-2" onSubmit={addPrice}>
+        <form className="flex flex-wrap items-end gap-2" onSubmit={addPriceAction.onSubmit}>
           <Input value={price.gateway} onChange={(e) => setPrice({ ...price, gateway: e.target.value })} className="h-8 w-28 font-mono text-xs" aria-label="Gateway" />
           <Input value={price.currency} onChange={(e) => setPrice({ ...price, currency: e.target.value.toUpperCase().slice(0, 3) })} className="h-8 w-20 font-mono text-xs" aria-label="Currency" />
           <NativeSelect value={price.interval} onChange={(e) => setPrice({ ...price, interval: e.target.value })} className="w-28" aria-label="Interval">
@@ -93,7 +95,7 @@ function PlanCard({ plan, onChange }: { plan: Plan; onChange: () => void }) {
             <option value="year">year</option>
           </NativeSelect>
           <Input value={price.amount} onChange={(e) => setPrice({ ...price, amount: e.target.value })} placeholder="amount, e.g. 5000" inputMode="decimal" className="h-8 w-36 font-mono text-xs" aria-label="Amount" />
-          <Button size="sm" type="submit" disabled={!price.amount}>
+          <Button size="sm" type="submit" pending={addPriceAction.pending} disabled={!price.amount}>
             <Plus /> Add price
           </Button>
         </form>
@@ -112,6 +114,7 @@ export function Plans() {
       reload();
     }
   }
+  const createAction = useAction(create);
   return (
     <AdminPage title="Plans and pricing" kicker="entitlements">
       <p className="max-w-3xl text-sm text-muted-foreground">Features and limits come from entitlements, never from plan names. Everyone starts on Free. Prices only matter once payments are switched on.</p>
@@ -123,10 +126,10 @@ export function Plans() {
         ))}
       </div>
       <Section title="new plan">
-        <form className="flex flex-wrap gap-2" onSubmit={create}>
+        <form className="flex flex-wrap gap-2" onSubmit={createAction.onSubmit}>
           <Input value={n.id} onChange={(e) => setN({ ...n, id: e.target.value.toLowerCase() })} placeholder="id (e.g. pro)" className="w-40 font-mono" aria-label="Plan id" />
           <Input value={n.name} onChange={(e) => setN({ ...n, name: e.target.value })} placeholder="name" className="w-48" aria-label="Plan name" />
-          <Button type="submit" disabled={n.id.length < 2 || !n.name}>
+          <Button type="submit" pending={createAction.pending} disabled={n.id.length < 2 || !n.name}>
             <Plus /> Create
           </Button>
         </form>

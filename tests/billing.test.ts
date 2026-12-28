@@ -332,3 +332,36 @@ describe("sweep route and parsing", () => {
     expect(parsePaystackEvent(raw("charge-renewal")).metadata).toEqual({});
   });
 });
+
+describe("no double payments", () => {
+  beforeEach(() => {
+    enablePayments();
+    signIn(BOB, { email: "bob@example.com" });
+  });
+
+  it("a second Subscribe click (or another tab) reuses the open checkout", async () => {
+    const a = await call(checkout.POST, "POST", `${U}/checkout`, { priceId: PRICE });
+    const b = await call(checkout.POST, "POST", `${U}/checkout`, { priceId: PRICE });
+    expect((b.body as { url: string }).url).toBe((a.body as { url: string }).url);
+    expect((b.body as { reference: string }).reference).toBe((a.body as { reference: string }).reference);
+    expect(requests.filter((q) => q.url.endsWith("/transaction/initialize"))).toHaveLength(1);
+    expect(db.table("payments")).toHaveLength(1);
+  });
+
+  it("an old unpaid checkout isn't reused", async () => {
+    db.table("payments").push({ user_id: BOB, gateway: "paystack", reference: "ref_old", status: "pending", plan_price_id: PRICE, raw: { checkout_url: "https://old" }, created_at: new Date(Date.now() - 2 * 60 * 60_000).toISOString() });
+    const r = await call(checkout.POST, "POST", `${U}/checkout`, { priceId: PRICE });
+    expect((r.body as { url: string }).url).not.toBe("https://old");
+  });
+
+  it("a plan change stops the old subscription at Paystack so the card isn't charged twice", async () => {
+    db.table("subscriptions").push({ id: "old-sub", user_id: BOB, gateway: "paystack", status: "active", gateway_subscription_id: "SUB_oldplan", gateway_customer_id: "CUS_xnxdt6s1zg1f4nx", plan_price_id: PRICE, cancel_at_period_end: false, created_at: new Date(Date.now() - 40 * DAY).toISOString() });
+    await sendWebhook("charge-success");
+    await sendWebhook("subscription-create");
+    const old = db.table("subscriptions").find((s) => s.id === "old-sub")!;
+    expect(old).toMatchObject({ status: "canceled", cancel_at_period_end: true });
+    expect(requests.map((q) => q.url)).toEqual(expect.arrayContaining([expect.stringMatching(/\/subscription\/SUB_oldplan$/), expect.stringMatching(/\/subscription\/disable$/)]));
+    const live = db.table("subscriptions").filter((s) => s.status === "active");
+    expect(live.map((s) => s.gateway_subscription_id)).toEqual([SUB_CODE]);
+  });
+});

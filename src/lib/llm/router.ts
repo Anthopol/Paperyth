@@ -60,7 +60,17 @@ export type CallOptions<S extends ZodType | undefined = undefined> = {
   userId?: string | null;
   /** Restrict to one provider row (admin "test call"). */
   onlyConfigId?: string;
+  /** Total time for every attempt of this call (routes run for at most 60 s). */
+  budgetMs?: number;
 };
+
+/** Default time budget of one call: fits a 60 s route with room to save the result. */
+export const DEFAULT_BUDGET_MS = 50_000;
+
+/** How long one model may take before the next is tried: longer answers get more time. Exported for tests. */
+export function attemptTimeoutMs(maxTokens = 2048): number {
+  return Math.max(20_000, Math.min(45_000, 15_000 + maxTokens * 15));
+}
 
 export type CallResult<T> =
   | { status: "ok"; text: string; data: T; provider: string; model: string; tokensIn: number; tokensOut: number }
@@ -135,9 +145,17 @@ export function createRouter(deps: RouterDeps) {
       earliestRetry = earliestRetry === null ? t : Math.min(earliestRetry, t);
     };
     const estTokens = approxTokens(opts.messages) + (opts.maxTokens ?? 2048);
+    const started = now().getTime();
+    const budget = opts.budgetMs ?? DEFAULT_BUDGET_MS;
     const wantJson = Boolean(opts.json || opts.schema);
 
     for (const cfg of candidates) {
+      if (budget - (now().getTime() - started) < 8_000) {
+        // Out of time for this request: the browser calls again in a moment.
+        errors.push("time budget used");
+        noteRetry(now().getTime() + 5_000);
+        break;
+      }
       const adapter = deps.adapterFor(cfg);
       if (!adapter) {
         errors.push(`${cfg.provider}: no adapter or API key`);
@@ -178,12 +196,14 @@ export function createRouter(deps: RouterDeps) {
       let messages = opts.messages;
       for (let attempt = 0; attempt < 2; attempt++) {
         try {
+          const remaining = budget - (now().getTime() - started);
           const r = await adapter.chat({
             model: cfg.model,
             messages,
             json: wantJson,
             maxTokens: opts.maxTokens,
             temperature: opts.temperature,
+            signal: AbortSignal.timeout(Math.max(5_000, Math.min(remaining, attemptTimeoutMs(opts.maxTokens)))),
           });
           await deps.log({
             userId: opts.userId ?? null,

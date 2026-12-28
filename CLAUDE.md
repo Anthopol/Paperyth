@@ -1,6 +1,6 @@
 # CLAUDE.md — Paperyth
 
-You are building **Paperyth**, a web app (installable PWA) that turns a research idea into a long, cited synthesis of real art research papers, with read-aloud audio, quizzes, a personal library and a knowledge map.
+You are building **Paperyth**, a web app (installable PWA) that turns a research idea into a long, cited synthesis of real research papers from any field (it began with art research), with read-aloud audio, quizzes, a personal library and a knowledge map.
 
 Owner: Francis Ogbuagu (developer, artist, tech founder in art). He builds milestone by milestone and reviews every step. Read this file fully at the start of every session.
 
@@ -22,7 +22,7 @@ If any doc conflicts with this file, this file wins. If docs conflict with each 
 4. **Never invent citations.** The synthesis may only cite papers in the collection, using citation tokens. Every token is validated server-side before anything is shown or saved (see ARCHITECTURE.md → Citation validation). This rule has tests and they must always pass.
 5. **Free-tier aware.** Every LLM call goes through `src/lib/llm/router.ts` (never call a provider SDK directly from a route). Cache everything: a paper's note is generated once and reused by every user and collection.
 6. **Short server steps.** Each API route does one short step. The browser orchestrates the pipeline. No route should run long; long work is split into resumable steps stored in the `jobs` table.
-7. **Heavy free work runs on the user's device:** embeddings (Transformers.js), text-to-speech (kokoro-js), PDF parsing (pdfjs-dist), PDF export (@react-pdf/renderer). Run model work in Web Workers.
+7. **Heavy free work runs on the user's device:** embeddings (Transformers.js), text-to-speech (kokoro-js), PDF parsing (pdfjs-dist), PDF export (@react-pdf/renderer). Run model work in Web Workers. (Approved exception, 2026-12-28: open-access PDFs of papers are fetched and read on the server, once per paper, so notes come from full text; see ARCHITECTURE.md.)
 8. **Security.** Row Level Security on every user-owned table. The Supabase service-role key is only used in server code, never shipped to the browser. Never commit `.env.local`. Validate every request body with zod.
 9. **Private by default.** Every synthesis is private until the owner makes it public.
 10. **Model IDs are never hard-coded** (free model lineups change often). Defaults come from env vars; admins can override them in the `ai_providers` table.

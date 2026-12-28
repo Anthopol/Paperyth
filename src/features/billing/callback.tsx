@@ -41,7 +41,7 @@ export function BillingCallback() {
           <p className="font-serif text-2xl">You&apos;re all set.</p>
           <p className="text-sm text-muted-foreground">Your new plan is active now. A receipt is on its way to your email.</p>
           <div className="flex gap-2">
-            <Link href="/research/new" className={buttonVariants()}>
+            <Link href="/home" className={buttonVariants()}>
               Start research
             </Link>
             <Link href="/settings/billing" className={buttonVariants({ variant: "outline" })}>

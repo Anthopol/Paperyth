@@ -7,6 +7,7 @@ import { api } from "@/lib/browser/api";
 import { createClient } from "@/lib/supabase/client";
 import { Button } from "@/components/ui/button";
 
+import { confirmDialog } from "@/components/confirm-dialog";
 type Asset = { id: string; mode: string; voice: string | null; chapters: { heading: string; start: number }[] | null; storage_path: string; size_bytes: number; duration_s: number | null; position_s: number; created_at: string };
 type Usage = { usedBytes: number; limitBytes: number | null };
 
@@ -104,7 +105,7 @@ export function SavedRecordings({ ownerType, ownerId }: { ownerType: string; own
   }, [ownerType, ownerId, reload]);
 
   async function remove(id: string) {
-    if (!confirm("Delete this recording?")) return;
+    if (!(await confirmDialog({ title: "Delete this recording?", body: "The MP3 is removed from your cloud audio.", destructive: true }))) return;
     try {
       await api(`/api/audio/${id}`, { method: "DELETE" });
       setReload((r) => r + 1);

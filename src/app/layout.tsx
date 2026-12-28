@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Inter, JetBrains_Mono, Source_Serif_4 } from "next/font/google";
 import { ThemeProvider } from "@/components/shell/theme-provider";
 import { Toaster } from "@/components/ui/sonner";
+import { ConfirmHost } from "@/components/confirm-dialog";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { ServiceWorkerRegister } from "@/components/shell/sw-register";
 import "./globals.css";
@@ -15,7 +16,7 @@ export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
   title: { default: "Paperyth", template: "%s · Paperyth" },
-  description: "Turn a research idea into a long, cited synthesis of real art research papers.",
+  description: "Turn a research idea into a long, cited review of real papers, from any field.",
   applicationName: "Paperyth",
   manifest: "/manifest.webmanifest",
   appleWebApp: { capable: true, title: "Paperyth", statusBarStyle: "default" },
@@ -47,6 +48,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <ThemeProvider attribute="class" defaultTheme="system" enableSystem disableTransitionOnChange>
           <TooltipProvider>{children}</TooltipProvider>
           <Toaster position="bottom-right" />
+          <ConfirmHost />
         </ThemeProvider>
         <ServiceWorkerRegister />
       </body>

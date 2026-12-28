@@ -1,3 +1,4 @@
+import { likelyReadablePdf } from "@/lib/research/fulltext";
 import { json, parseBody, parseParams, uuid, withUser } from "@/lib/api";
 import { loadCollection } from "@/lib/research/collection";
 import { getJob, stepData, updateStep } from "@/lib/research/jobs";
@@ -45,7 +46,8 @@ export const POST = withUser<{ id: string }>(async ({ req, supabase, params }) =
         title: p.title,
         year: p.year,
         citedByCount: p.cited_by_count,
-        hasFulltext: p.has_fulltext,
+        // Open access counts as full text: its PDF is read when the notes are written.
+        hasFulltext: p.has_fulltext || likelyReadablePdf(p.oa_url),
         referencedWorks: p.referenced_works ?? [],
         similarity,
       };

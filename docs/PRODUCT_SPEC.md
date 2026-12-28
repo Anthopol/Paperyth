@@ -6,7 +6,7 @@ Give Paperyth a research idea (typed or spoken). It finds real papers, lets you 
 
 ## Who it's for
 
-Starts as Francis's personal tool for learning art research, old and recent: art history, African art and heritage, contemporary art and the art market, museums, curation and provenance. Later, other people get invited. Each user builds their own voice as a researcher. Monetisation comes much later. Users sign in from day one.
+Starts as Francis's personal tool for learning art research, old and recent: art history, African art and heritage, contemporary art and the art market, museums, curation and provenance. Later, other people get invited. (Decision 2026-12-28: the app works for any academic field; prompts detect the field from the idea. Art research is where it started, not a limit.) Each user builds their own voice as a researcher. Monetisation comes much later. Users sign in from day one.
 
 ## Feel
 

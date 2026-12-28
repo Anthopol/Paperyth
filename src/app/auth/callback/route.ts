@@ -4,7 +4,7 @@ import { createClient } from "@/lib/supabase/server";
 import { ensureProfile, INVITE_COOKIE } from "@/lib/auth/onboard";
 
 function safeNext(next: string | null) {
-  return next && next.startsWith("/") && !next.startsWith("//") ? next : "/research/new";
+  return next && next.startsWith("/") && !next.startsWith("//") ? next : "/home";
 }
 
 /** OAuth (Google) and magic-link landing: exchange the code, then onboard. */

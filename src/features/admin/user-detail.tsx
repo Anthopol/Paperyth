@@ -8,6 +8,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { AdminPage, Section, Stat, Table, when } from "./ui";
 import { adminCall, useAdmin } from "./use-admin";
 
+import { confirmDialog } from "@/components/confirm-dialog";
 type Ent = Record<string, number | boolean | string>;
 type D = {
   profile: { id: string; email: string | null; display_name: string | null; username: string | null; role: string; suspended: boolean; created_at: string };
@@ -102,10 +103,10 @@ export function UserDetail({ uid }: { uid: string }) {
               ))}
             </NativeSelect>
           </label>
-          <Button size="sm" variant={p.suspended ? "outline" : "destructive"} onClick={() => confirm(p.suspended ? "Unsuspend this user?" : "Suspend this user? They'll be signed out of the app.") && patch({ suspended: !p.suspended }, p.suspended ? "Unsuspended" : "Suspended")}>
+          <Button size="sm" variant={p.suspended ? "outline" : "destructive"} onClick={async () => (await confirmDialog(p.suspended ? { title: "Unsuspend this user?", confirmLabel: "Unsuspend" } : { title: "Suspend this user?", body: "They'll be signed out of the app.", confirmLabel: "Suspend", destructive: true })) && patch({ suspended: !p.suspended }, p.suspended ? "Unsuspended" : "Suspended")}>
             {p.suspended ? "Unsuspend" : "Suspend"}
           </Button>
-          <Button size="sm" variant="outline" onClick={() => confirm(p.role === "admin" ? "Remove admin role?" : "Give this user the admin role? They'll need two-factor to enter.") && patch({ role: p.role === "admin" ? "user" : "admin" }, "Role changed")}>
+          <Button size="sm" variant="outline" onClick={async () => (await confirmDialog(p.role === "admin" ? { title: "Remove the admin role?", confirmLabel: "Remove admin", destructive: true } : { title: "Make this user an admin?", body: "They'll need two-factor sign-in to open the admin panel.", confirmLabel: "Make admin" })) && patch({ role: p.role === "admin" ? "user" : "admin" }, "Role changed")}>
             {p.role === "admin" ? "Remove admin" : "Make admin"}
           </Button>
         </div>

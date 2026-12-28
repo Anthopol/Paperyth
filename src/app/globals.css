@@ -149,6 +149,7 @@
     line-height: 1.75;
     max-width: 70ch;
     font-feature-settings: "kern", "liga", "onum";
+    overflow-wrap: break-word;
   }
   @media (min-width: 768px) {
     .paper-prose { font-size: 1.125rem; }
@@ -172,6 +173,8 @@
     font-size: 0.72em;
     letter-spacing: 0.01em;
     white-space: nowrap;
+    /* Its own box: a line can break between two citations that touch (no space between). */
+    display: inline-block;
     color: var(--cite);
     border: 1px solid color-mix(in oklch, var(--cite) 35%, transparent);
     background: color-mix(in oklch, var(--cite) 7%, transparent);

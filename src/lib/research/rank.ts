@@ -178,7 +178,7 @@ export function reasonFor(c: Candidate, f: { cornerstone: boolean; foundational:
   else if (!f.cornerstone) bits.push("Related angle on your idea");
   if (f.foundational && !f.cornerstone) bits.push(c.year ? `foundational work (${c.year})` : "foundational work");
   if (c.citedByCount >= 100) bits.push(`widely cited (${c.citedByCount})`);
-  bits.push(c.hasFulltext ? "full text available" : "abstract only");
+  bits.push(c.hasFulltext ? "open access: full text" : "abstract only");
   const s = bits.join(" · ");
   return s.charAt(0).toUpperCase() + s.slice(1);
 }

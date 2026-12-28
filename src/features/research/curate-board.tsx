@@ -2,7 +2,9 @@
 
 import { useMemo, useState } from "react";
 import Link from "next/link";
-import { FileUp, Loader2, PenLine, Plus, RotateCcw, Search, X } from "lucide-react";
+import { FileUp, Loader2, Lock, PenLine, Plus, RotateCcw, Search, X } from "lucide-react";
+import { useEntitlements } from "@/lib/browser/use-entitlements";
+import { NOT_ON_PLAN } from "@/lib/plan-access";
 import { toast } from "sonner";
 import { toastError } from "@/lib/browser/upgrade";
 import { api } from "@/lib/browser/api";
@@ -68,6 +70,8 @@ function PaperCard({ p, onToggle, busy }: { p: CollectionPaper; onToggle: () => 
 export function CurateBoard({ state, onChanged, onWrite, writing = false }: { state: ResearchState; onChanged: () => Promise<unknown>; onWrite: () => Promise<void> | void; writing?: boolean }) {
   const id = state.collection.id;
   const [busy, setBusy] = useState<string | null>(null);
+  const ent = useEntitlements();
+  const uploadsOff = ent !== null && ent.uploads_per_month === 0;
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<SearchResult[] | null>(null);
   const [searching, setSearching] = useState(false);
@@ -230,10 +234,16 @@ export function CurateBoard({ state, onChanged, onWrite, writing = false }: { st
           <p className="mb-3 text-sm text-muted-foreground">
             Parsed on your device. Only the extracted text is saved, privately. Public pages show only its title.
           </p>
-          <label className={cn("flex cursor-pointer items-center justify-center gap-2 rounded-md border border-dashed px-3 py-6 text-sm hover:bg-muted", upload && "pointer-events-none opacity-70")}>
-            {upload ? <Loader2 className="size-4 animate-spin" /> : <FileUp className="size-4" />}
-            {upload ?? "Choose a PDF"}
-            <input type="file" accept="application/pdf,.pdf" className="sr-only" onChange={(e) => onFile(e.target.files?.[0])} />
+          <label
+            className={cn(
+              "flex items-center justify-center gap-2 rounded-md border border-dashed px-3 py-6 text-sm",
+              uploadsOff ? "cursor-not-allowed opacity-50" : "cursor-pointer hover:bg-muted",
+              upload && "pointer-events-none opacity-70",
+            )}
+          >
+            {upload ? <Loader2 className="size-4 animate-spin" /> : uploadsOff ? <Lock className="size-4" /> : <FileUp className="size-4" />}
+            {upload ?? (uploadsOff ? `PDF uploads · ${NOT_ON_PLAN.toLowerCase()}` : "Choose a PDF")}
+            <input type="file" accept="application/pdf,.pdf" className="sr-only" disabled={uploadsOff || Boolean(upload)} onChange={(e) => onFile(e.target.files?.[0])} />
           </label>
         </div>
       </div>

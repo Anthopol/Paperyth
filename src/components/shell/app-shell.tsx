@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Bell, LogOut, Search } from "lucide-react";
+import { Bell, LogOut, Search, Shield } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Logo } from "./logo";
 import { ThemeToggle } from "./theme-toggle";
@@ -48,6 +48,16 @@ export function AppShell({ user, unread, children }: Props) {
               </span>
             )}
           </Link>
+          {user.isAdmin && (
+            <Link
+              href="/admin"
+              aria-label="Admin panel"
+              title="Admin panel"
+              className="inline-flex size-8 items-center justify-center rounded-md text-cite hover:bg-muted md:hidden"
+            >
+              <Shield className="size-4" />
+            </Link>
+          )}
           <ThemeToggle />
           <span className="meta hidden max-w-40 truncate px-2 lg:inline" title={user.email ?? undefined}>
             {user.name}
@@ -77,14 +87,14 @@ export function AppShell({ user, unread, children }: Props) {
             </Link>
           ))}
           <div className="mt-auto px-2.5 pb-1">
-            <p className="meta leading-relaxed">v0.1 · research instrument</p>
+            <p className="meta leading-relaxed">paperyth v0.1</p>
           </div>
         </nav>
 
         <main id="main" className="min-w-0 flex-1 pb-20 md:pb-0">{children}</main>
       </div>
 
-      <nav aria-label="Main" className="no-print fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t bg-background/95 backdrop-blur md:hidden">
+      <nav aria-label="Main" className="no-print fixed inset-x-0 bottom-0 z-30 grid grid-cols-6 border-t bg-background/95 backdrop-blur md:hidden">
         {NAV.map(({ href, label, icon: Icon }) => (
           <Link
             key={href}
@@ -93,7 +103,7 @@ export function AppShell({ user, unread, children }: Props) {
             className={cn("flex flex-col items-center gap-0.5 py-2 text-[10px] text-muted-foreground", active(href) && "text-foreground")}
           >
             <Icon className="size-5" />
-            <span className="font-mono">{label.split(" ")[0]}</span>
+            <span className="font-mono">{label === "New research" ? "New" : label.split(" ")[0]}</span>
           </Link>
         ))}
       </nav>

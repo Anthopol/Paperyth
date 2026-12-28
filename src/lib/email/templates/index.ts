@@ -11,7 +11,7 @@ export const templates = {
       html: baseTemplate({
         title: "Invitation",
         preheader: "Your invite code is inside",
-        bodyHtml: `<p>${escapeHtml(o.inviterName)} invited you to <strong>Paperyth</strong>, a research instrument for art scholarship.</p>
+        bodyHtml: `<p>${escapeHtml(o.inviterName)} invited you to <strong>Paperyth</strong>. Paperyth turns a research idea into a long, cited review of real papers, from any field.</p>
 <p>Your invite code: <code style="font-size:18px;letter-spacing:.15em">${escapeHtml(o.code)}</code></p>${button(o.signInUrl, "Sign in")}`,
       }),
     };

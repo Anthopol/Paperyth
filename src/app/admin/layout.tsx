@@ -26,7 +26,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
   }
   const { count } = await db.from("recovery_codes").select("id", { count: "exact", head: true }).eq("user_id", session.userId).is("used_at", null);
   return (
-    <AdminShell via={check.via} needsRecovery={(count ?? 0) === 0}>
+    <AdminShell via={check.via} needsRecovery={(count ?? 0) === 0} selfId={session.userId}>
       {children}
     </AdminShell>
   );

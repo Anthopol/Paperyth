@@ -1,6 +1,7 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { ensureFulltext } from "./fulltext";
 import { aiForUser } from "@/lib/llm/user-call";
 import { notePrompt, noteSchema, type PaperNote, type NoteBasis } from "@/lib/llm/prompts/note";
 import { authorLine } from "./format";
@@ -30,14 +31,14 @@ export async function ensurePaperNote(paperId: string, userId: string): Promise<
   const { data: hit } = await admin.from("paper_notes").select("note").eq("paper_id", paperId).maybeSingle();
   if (hit) return { note: (hit as { note: PaperNote }).note, cached: true };
 
-  const { data: p } = await admin
-    .from("papers")
-    .select("id, title, authors, year, venue, abstract, has_fulltext, fulltext")
-    .eq("id", paperId)
-    .maybeSingle();
+  const started = Date.now();
+  const { data: p } = await admin.from("papers").select("*").eq("id", paperId).maybeSingle();
   if (!p) throw new Error("paper not found");
-  const paper = p as { title: string; authors: { name: string }[]; year: number | null; venue: string | null; abstract: string | null; has_fulltext: boolean; fulltext: string | null };
+  const paper = p as { id: string; title: string; authors: { name: string }[]; year: number | null; venue: string | null; abstract: string | null; oa_url: string | null; has_fulltext: boolean; fulltext: string | null; fulltext_tried_at?: string | null };
 
+  // Open access: read the PDF once (cached for everyone) so the note is built on the whole paper.
+  const full = await ensureFulltext(admin, paper);
+  if (full) Object.assign(paper, { has_fulltext: true, fulltext: full });
   const text = paper.has_fulltext && paper.fulltext ? paper.fulltext : paper.abstract;
   let note: PaperNote;
   let model = "none";
@@ -50,6 +51,7 @@ export async function ensurePaperNote(paperId: string, userId: string): Promise<
       messages: notePrompt({ title: paper.title, authors: authorLine(paper.authors), year: paper.year, venue: paper.venue, basis, text }),
       schema: noteSchema,
       maxTokens: 1400,
+      budgetMs: Math.max(20_000, 52_000 - (Date.now() - started)), // the PDF read already used part of the route's minute
     });
     // The basis is a fact we know — don't let the model overstate it.
     note = { ...r.data, basis: basis === "full text" ? "full_text" : "abstract_only" };

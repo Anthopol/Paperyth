@@ -2,7 +2,7 @@
 
 ## Principle
 
-The **browser orchestrates**; the server does **short, idempotent steps**; heavy free work (embeddings, TTS, PDF parsing and export) runs **on the user's device**. Every pipeline step writes its result to the DB, so a run can pause (quota, closed tab) and resume.
+The **browser orchestrates**; the server does **short, idempotent steps**; heavy free work (embeddings, TTS, PDF parsing and export) runs **on the user's device**. Exception: open-access PDFs of papers are read on the server (`src/lib/research/fulltext.ts`, unpdf), once per paper and shared by all users, because the text then feeds every note. Every pipeline step writes its result to the DB, so a run can pause (quota, closed tab) and resume.
 
 ```
 Browser (Next.js PWA)

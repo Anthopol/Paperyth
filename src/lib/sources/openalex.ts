@@ -89,7 +89,7 @@ export function openAlex(opts: { apiKey?: string; sleep?: Sleep } = {}): PaperSo
   return {
     id: "openalex",
     async search(query, filters) {
-      const filter = ["type:article|book-chapter|book|review|dissertation", "has_abstract:true", ...yearFilter(filters)];
+      const filter = ["type:article|book-chapter|book|review|dissertation", "has_abstract:true", ...yearFilter(filters), ...(filters?.openAccessOnly ? ["is_oa:true"] : [])];
       const params = withKey(
         new URLSearchParams({
           search: query,

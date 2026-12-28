@@ -37,7 +37,11 @@ export async function errorResponse(err: unknown): Promise<Response> {
     return json({ error: err.code, message: err.message, ...(err.details ?? {}) }, err.status);
   }
   if (err instanceof ZodError) {
-    return json({ error: "invalid_request", issues: err.issues.map((i) => ({ path: i.path, message: i.message })) }, 400);
+    // A readable sentence for toasts ("email: Invalid email address"), plus every issue for forms.
+    const first = err.issues[0];
+    const where = first?.path.filter((p) => typeof p === "string" || typeof p === "number").join(".");
+    const message = first ? `${where ? `${where}: ` : ""}${first.message}` : "Please check the form.";
+    return json({ error: "invalid_request", message, issues: err.issues.map((i) => ({ path: i.path, message: i.message })) }, 400);
   }
   console.error("[api] unhandled", err);
   return json({ error: "server_error", message: "Something went wrong." }, 500);

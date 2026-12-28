@@ -17,7 +17,12 @@ export async function discover(
   input: { queries: string[]; yearFrom?: number | null; yearTo?: number | null },
 ): Promise<{ candidates: PaperRecord[]; cornerstoneCounts: Record<string, number> }> {
   const filters = { yearFrom: input.yearFrom, yearTo: input.yearTo, perPage: 100 };
-  const results = await Promise.allSettled(input.queries.map((q) => sources.openalex.search(q, filters)));
+  // Each query runs twice: as is, and limited to open-access works, so the pool is rich in papers
+  // whose full text can be read. Both runs happen at the same time.
+  const results = await Promise.allSettled([
+    ...input.queries.map((q) => sources.openalex.search(q, filters)),
+    ...input.queries.map((q) => sources.openalex.search(q, { ...filters, perPage: 50, openAccessOnly: true })),
+  ]);
   const hits = new Map<string, { rec: PaperRecord; n: number }>();
   for (const r of results) {
     if (r.status !== "fulfilled") continue;
@@ -45,14 +50,16 @@ export async function discover(
   ]);
   candidates = candidates.map((c) => {
     const f = c.doi ? ft.get(c.doi) : undefined;
-    return f ? { ...c, hasFulltext: true, fulltext: f.fulltext, coreId: f.coreId } : c;
+    if (!f) return c;
+    // CORE may hold the text itself, or a PDF link where OpenAlex had none.
+    return { ...c, hasFulltext: c.hasFulltext || f.hasFulltext, fulltext: f.fulltext ?? c.fulltext, oaUrl: c.oaUrl ?? f.oaUrl, coreId: f.coreId };
   });
   const known = new Set(candidates.map((c) => c.doi).filter(Boolean));
   for (const r of extra) {
     if (r.status !== "fulfilled") continue;
     for (const rec of r.value) {
       if (candidates.length >= MAX_CANDIDATES - 5) break;
-      if (rec.hasFulltext && rec.abstract && !(rec.doi && known.has(rec.doi))) {
+      if ((rec.hasFulltext || rec.oaUrl) && rec.abstract && !(rec.doi && known.has(rec.doi))) {
         candidates.push(rec);
         if (rec.doi) known.add(rec.doi);
       }

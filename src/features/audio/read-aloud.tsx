@@ -2,7 +2,9 @@
 
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
-import { Download, Headphones, ListMusic, Loader2, Pause, Play, Redo2, Undo2, UploadCloud, X } from "lucide-react";
+import { Download, Headphones, ListMusic, Loader2, Lock, Pause, Play, Redo2, Undo2, UploadCloud, X } from "lucide-react";
+import { useEntitlements } from "@/lib/browser/use-entitlements";
+import { NOT_ON_PLAN } from "@/lib/plan-access";
 import { toast } from "sonner";
 import { api, ApiError, hhmm } from "@/lib/browser/api";
 import { createClient } from "@/lib/supabase/client";
@@ -76,6 +78,8 @@ function MiniPlayer({ session, title, onClose, ownerType, ownerId, onSaved }: { 
   const { engine, headings } = session;
   const s: PlayerState = useSyncExternalStore(engine.subscribe, engine.getState, engine.getState);
   const [busy, setBusy] = useState<string | null>(null);
+  const ent = useEntitlements();
+  const cloudOff = ent !== null && ent.cloud_audio_mb <= 0;
 
   async function render(kind: "download" | "cloud") {
     setBusy("Preparing your MP3…");
@@ -175,7 +179,14 @@ function MiniPlayer({ session, title, onClose, ownerType, ownerId, onSaved }: { 
           <Button size="icon-sm" variant="ghost" aria-label="Download MP3" title="Download MP3" disabled={!!busy || s.status === "loading"} onClick={() => render("download")}>
             <Download />
           </Button>
-          <Button size="icon-sm" variant="ghost" aria-label="Save to cloud" title="Save MP3 to your cloud audio" disabled={!!busy || s.status === "loading"} onClick={() => render("cloud")}>
+          <Button
+            size="icon-sm"
+            variant="ghost"
+            aria-label="Save to cloud"
+            title={cloudOff ? `Save to cloud · ${NOT_ON_PLAN}` : "Save MP3 to your cloud audio"}
+            disabled={!!busy || s.status === "loading" || cloudOff}
+            onClick={() => render("cloud")}
+          >
             <UploadCloud />
           </Button>
           <Button size="icon-sm" variant="ghost" aria-label="Close player" onClick={onClose}>
@@ -192,6 +203,7 @@ function MiniPlayer({ session, title, onClose, ownerType, ownerId, onSaved }: { 
 export function ReadAloud({ ownerType, ownerId, title }: { ownerType: OwnerType; ownerId: string; title: string }) {
   const [open, setOpen] = useState(false);
   const [mode, setMode] = useState<Mode>("narrator");
+  const ent = useEntitlements();
   const [voiceA, setVoiceA] = useState("af_heart");
   const [voiceB, setVoiceB] = useState("am_michael");
   const [session, setSession] = useState<Session | null>(null);
@@ -257,13 +269,27 @@ export function ReadAloud({ ownerType, ownerId, title }: { ownerType: OwnerType;
                 ["narrator", "One narrator", "Reads the text, citations spoken naturally."],
                 ["podcast", "Two-host podcast", "Two voices discuss the findings (uses AI)."],
               ] as const
-            ).map(([m, label, desc]) => (
-              <label key={m} className={cn("cursor-pointer rounded-md border p-3 text-sm has-[:checked]:border-cite has-[:checked]:bg-cite/5", "has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring")}>
-                <input type="radio" name="mode" value={m} checked={mode === m} onChange={() => setMode(m)} className="sr-only" />
-                <span className="block font-medium">{label}</span>
-                <span className="mt-1 block text-xs text-muted-foreground">{desc}</span>
-              </label>
-            ))}
+            ).map(([m, label, desc]) => {
+              const locked = m === "podcast" && ent !== null && !ent.podcast_mode;
+              return (
+                <label
+                  key={m}
+                  title={locked ? NOT_ON_PLAN : undefined}
+                  className={cn(
+                    "rounded-md border p-3 text-sm has-[:checked]:border-cite has-[:checked]:bg-cite/5",
+                    "has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring",
+                    locked ? "cursor-not-allowed opacity-50" : "cursor-pointer",
+                  )}
+                >
+                  <input type="radio" name="mode" value={m} checked={mode === m} disabled={locked} onChange={() => setMode(m)} className="sr-only" />
+                  <span className="flex items-center gap-1.5 font-medium">
+                    {label}
+                    {locked && <Lock className="size-3" aria-hidden />}
+                  </span>
+                  <span className="mt-1 block text-xs text-muted-foreground">{locked ? NOT_ON_PLAN : desc}</span>
+                </label>
+              );
+            })}
           </fieldset>
           <div className="grid gap-2 sm:grid-cols-2">
             <label className="space-y-1 text-sm">

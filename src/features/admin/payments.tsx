@@ -4,6 +4,7 @@ import { Switch } from "@/components/ui/switch";
 import { AdminPage, Section, Stat, Table, when } from "./ui";
 import { adminCall, useAdmin } from "./use-admin";
 
+import { confirmDialog } from "@/components/confirm-dialog";
 type D = {
   enabled: boolean;
   gateways: string[];
@@ -16,7 +17,12 @@ type D = {
 export function Payments() {
   const { data, error, reload } = useAdmin<D>("/api/admin/payments");
   async function toggle(v: boolean) {
-    if (!confirm(v ? "Turn payments ON? Users will see pricing and can pay with live keys." : "Turn payments off? Pricing and checkout disappear; existing subscriptions keep running.")) return;
+    const ok = await confirmDialog(
+      v
+        ? { title: "Turn payments on?", body: "Users will see pricing and can pay with live keys.", confirmLabel: "Turn on" }
+        : { title: "Turn payments off?", body: "Pricing and checkout disappear; existing subscriptions keep running.", confirmLabel: "Turn off", destructive: true },
+    );
+    if (!ok) return;
     if (await adminCall("/api/admin/settings", "PATCH", { key: "payments_enabled", value: v }, "Saved")) reload();
   }
   return (

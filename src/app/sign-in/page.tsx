@@ -18,7 +18,7 @@ const ERRORS: Record<string, string> = {
 export default async function SignInPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   if (!supabaseConfigured()) return <SetupNotice />;
   const sp = await searchParams;
-  if (await optionalUserId()) redirect(sp.next?.startsWith("/") ? sp.next : "/research/new");
+  if (await optionalUserId()) redirect(sp.next?.startsWith("/") ? sp.next : "/home");
   const settings = await getSettings();
   const error = sp.error ? (ERRORS[sp.error] ?? sp.error) : null;
   return (
@@ -31,9 +31,9 @@ export default async function SignInPage({ searchParams }: { searchParams: Promi
         <div className="w-full max-w-sm rounded-lg border bg-card p-6 shadow-sm">
           <p className="kicker">sign in</p>
           <h1 className="mt-1 font-serif text-2xl">Welcome to Paperyth</h1>
-          <p className="mt-1 text-sm text-muted-foreground">A research instrument for art scholarship.</p>
+          <p className="mt-1 text-sm text-muted-foreground">Turn a research idea into a cited review of real papers.</p>
           <SignInForm
-            next={sp.next ?? "/research/new"}
+            next={sp.next ?? "/home"}
             error={error}
             inviteOnly={settings.invite_only}
             passkeys={settings.passkeys_enabled}

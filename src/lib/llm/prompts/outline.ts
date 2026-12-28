@@ -28,7 +28,7 @@ export function outlinePrompt(i: {
     {
       role: "system",
       content:
-        "You are a senior art historian planning a long, rigorous synthesis (literature review) of the provided papers. Organise by themes and debates, not paper by paper.",
+        "You are a senior researcher in the field of the provided papers, planning a long, rigorous synthesis (literature review) of them. Organise by themes and debates, not paper by paper.",
     },
     {
       role: "user",

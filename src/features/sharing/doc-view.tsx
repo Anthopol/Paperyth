@@ -18,7 +18,10 @@ function marks(node: JSONNode, children: ReactNode, key: string | number): React
   return out;
 }
 
-export function renderNodes(nodes: JSONNode[] | undefined, ctx: { h2: number } = { h2: 0 }): ReactNode[] {
+export function renderNodes(
+  nodes: JSONNode[] | undefined,
+  ctx: { h2: number } = { h2: 0 },
+): ReactNode[] {
   return (nodes ?? []).map((n, i) => renderNode(n, i, ctx));
 }
 
@@ -32,9 +35,17 @@ function renderNode(n: JSONNode, key: number, ctx: { h2: number }): ReactNode {
     case "citation": {
       const a = (n.attrs ?? {}) as { alias?: string; label?: string; abstractOnly?: boolean };
       return (
-        <a key={key} href={`#ref-${a.alias}`} className="cite-chip" data-abstract-only={String(Boolean(a.abstractOnly))} title={a.abstractOnly ? `${a.label} — abstract only` : a.label}>
-          {a.label}
-        </a>
+        <span key={key}>
+          <a
+            href={`#ref-${a.alias}`}
+            className="cite-chip"
+            data-abstract-only={String(Boolean(a.abstractOnly))}
+            title={a.abstractOnly ? `${a.label} — abstract only` : a.label}
+          >
+            {a.label}
+          </a>
+          <wbr />
+        </span>
       );
     }
     case "paragraph":

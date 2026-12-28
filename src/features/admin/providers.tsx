@@ -10,6 +10,7 @@ import { AdminPage, Section } from "./ui";
 import { adminCall, useAdmin } from "./use-admin";
 
 import { useAction } from "@/lib/browser/use-action";
+import { confirmDialog } from "@/components/confirm-dialog";
 type Row = {
   id: string;
   provider: string;
@@ -65,7 +66,7 @@ function ProviderCard({ r, onChange }: { r: Row; onChange: () => void }) {
     else if (res) toast.error(`Test failed: ${res.error}`);
   }
   async function remove() {
-    if (!confirm(`Delete the ${r.provider} row?`)) return;
+    if (!(await confirmDialog({ title: `Delete the ${r.provider} row?`, body: "The router stops using it straight away.", destructive: true }))) return;
     if (await adminCall(`/api/admin/providers/${r.id}`, "DELETE", undefined, "Deleted")) onChange();
   }
   return (

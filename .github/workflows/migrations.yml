@@ -1,0 +1,66 @@
+name: Database migrations
+
+# Applies new files in supabase/migrations/ to the Supabase database, in order,
+# each exactly once (the Supabase CLI records what it has run in
+# supabase_migrations.schema_migrations). Runs when a push to main changes a
+# migration, or by hand from the Actions tab.
+#
+# Needs one repo secret: SUPABASE_DB_URL, the "Session pooler" connection string
+# from Supabase → Connect (port 5432, IPv4; the direct db.*.supabase.co host is
+# IPv6-only and GitHub runners can't reach it). Without it the job skips.
+on:
+  push:
+    branches: [main]
+    paths: ["supabase/migrations/**"]
+  workflow_dispatch:
+
+concurrency:
+  group: db-migrations
+  cancel-in-progress: false
+
+jobs:
+  migrate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check the secret
+        id: secret
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+        run: |
+          if [ -z "$SUPABASE_DB_URL" ]; then
+            echo "::notice::SUPABASE_DB_URL secret not set: skipping migrations (see docs/DEPLOY.md)."
+            echo "ok=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ok=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: supabase/setup-cli@v1
+        if: steps.secret.outputs.ok == 'true'
+        with:
+          version: latest
+
+      - name: Record 0001 if it was run by hand
+        # 0001_init.sql was pasted into the SQL Editor before this workflow existed.
+        # If its tables are there but the CLI has no record of it, mark it applied
+        # so the CLI doesn't try to create everything a second time.
+        if: steps.secret.outputs.ok == 'true'
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+        run: |
+          has_schema=$(psql "$SUPABASE_DB_URL" -tAc "select to_regclass('public.profiles') is not null")
+          recorded=$(psql "$SUPABASE_DB_URL" -tAc "select case when to_regclass('supabase_migrations.schema_migrations') is null then false else exists(select 1 from supabase_migrations.schema_migrations where version = '0001') end")
+          echo "schema present: $has_schema · 0001 recorded: $recorded"
+          if [ "$has_schema" = "t" ] && [ "$recorded" != "t" ]; then
+            supabase migration repair 0001 --status applied --db-url "$SUPABASE_DB_URL"
+          fi
+
+      - name: Apply new migrations
+        if: steps.secret.outputs.ok == 'true'
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+        run: |
+          supabase migration list --db-url "$SUPABASE_DB_URL"
+          supabase db push --db-url "$SUPABASE_DB_URL" --include-all --yes
+          supabase migration list --db-url "$SUPABASE_DB_URL"

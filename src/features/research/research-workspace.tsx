@@ -16,6 +16,7 @@ import { CurateBoard } from "./curate-board";
 import { WritingProgress } from "./writing-progress";
 import { SynthesisWorkspace } from "@/features/synthesis/synthesis-workspace";
 
+import { confirmDialog } from "@/components/confirm-dialog";
 function done(steps: { name: string; status: string }[] | undefined, name: string) {
   return steps?.find((s) => s.name === name)?.status === "done";
 }
@@ -73,7 +74,7 @@ export function ResearchWorkspace({ id }: { id: string }) {
   }
 
   async function remove() {
-    if (!confirm("Delete this research and everything in it?")) return;
+    if (!(await confirmDialog({ title: "Delete this research?", body: "Its papers, synthesis, notes, quizzes and audio are deleted too. This can't be undone.", destructive: true }))) return;
     await api(`/api/research/${id}`, { method: "DELETE" });
     router.push("/library");
   }

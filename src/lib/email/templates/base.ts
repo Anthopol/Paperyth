@@ -16,7 +16,7 @@ export function baseTemplate(o: { title: string; bodyHtml: string; preheader?: s
 </td></tr>
 <tr><td style="padding:28px;font-size:16px;line-height:1.6">${o.bodyHtml}</td></tr>
 <tr><td style="padding:16px 28px;border-top:1px solid #e2dccf;font-family:'SFMono-Regular',Menlo,Consolas,monospace;font-size:11px;color:#a39b8b">
-  Sent by Paperyth · a research instrument for art scholarship
+  Sent by Paperyth · turn a research idea into a cited review of real papers
 </td></tr>
 </table></td></tr></table></body></html>`;
 }

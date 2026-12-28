@@ -60,7 +60,7 @@ describe("PWA", () => {
 
   it("manifest is installable and its icons exist", () => {
     const m = manifest();
-    expect(m).toMatchObject({ name: "Paperyth", display: "standalone", start_url: "/research/new" });
+    expect(m).toMatchObject({ name: "Paperyth", display: "standalone", start_url: "/home" });
     const sizes = m.icons?.map((i) => i.sizes);
     expect(sizes).toContain("192x192");
     expect(sizes).toContain("512x512");

@@ -2,7 +2,7 @@
 
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowRight } from "lucide-react";
+import { ArrowRight, Lock } from "lucide-react";
 import { toast } from "sonner";
 import Link from "next/link";
 import { api, ApiError } from "@/lib/browser/api";
@@ -14,11 +14,22 @@ import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
 import { MicButton } from "@/features/voice/mic-button";
 import { BusyLabel } from "@/components/busy-label";
+import { clampLength, lengthAllowedBy, NOT_ON_PLAN } from "@/lib/plan-access";
 
 type Level = "beginner" | "professional";
 type Length = "short" | "medium" | "long";
 
-function Segmented<T extends string>({ value, onChange, options, name }: { value: T; onChange: (v: T) => void; options: { value: T; label: string; hint: string }[]; name: string }) {
+function Segmented<T extends string>({
+  value,
+  onChange,
+  options,
+  name,
+}: {
+  value: T;
+  onChange: (v: T) => void;
+  options: { value: T; label: string; hint: string; locked?: boolean }[];
+  name: string;
+}) {
   return (
     <div role="radiogroup" aria-label={name} className="grid gap-2" style={{ gridTemplateColumns: `repeat(${options.length}, minmax(0, 1fr))` }}>
       {options.map((o) => (
@@ -27,28 +38,35 @@ function Segmented<T extends string>({ value, onChange, options, name }: { value
           type="button"
           role="radio"
           aria-checked={value === o.value}
-          onClick={() => onChange(o.value)}
+          aria-disabled={o.locked || undefined}
+          disabled={o.locked}
+          title={o.locked ? NOT_ON_PLAN : undefined}
+          onClick={() => !o.locked && onChange(o.value)}
           className={cn(
             "rounded-md border px-3 py-2 text-left transition-colors hover:bg-muted",
             value === o.value && "border-cite bg-cite/5 ring-1 ring-cite/40",
+            o.locked && "cursor-not-allowed opacity-50 hover:bg-transparent",
           )}
         >
-          <span className="block text-sm font-medium">{o.label}</span>
-          <span className="meta block leading-snug">{o.hint}</span>
+          <span className="flex items-center gap-1.5 text-sm font-medium">
+            {o.label}
+            {o.locked && <Lock className="size-3" aria-hidden />}
+          </span>
+          <span className="meta block leading-snug">{o.locked ? NOT_ON_PLAN.toLowerCase() : o.hint}</span>
         </button>
       ))}
     </div>
   );
 }
 
-export function NewResearchForm({ defaultLevel, defaultLength }: { defaultLevel: Level; defaultLength: Length }) {
+export function NewResearchForm({ defaultLevel, defaultLength, maxLength }: { defaultLevel: Level; defaultLength: Length; maxLength: Length }) {
   const router = useRouter();
   const [topic, setTopic] = useState("");
   const [thesis, setThesis] = useState("");
   const [yearFrom, setYearFrom] = useState("");
   const [yearTo, setYearTo] = useState("");
   const [level, setLevel] = useState<Level>(defaultLevel);
-  const [length, setLength] = useState<Length>(defaultLength);
+  const [length, setLength] = useState<Length>(clampLength(defaultLength, maxLength));
   const [busy, setBusy] = useState(false);
   const [limit, setLimit] = useState<{ text: string; upgrade: boolean } | null>(null);
 
@@ -139,8 +157,8 @@ export function NewResearchForm({ defaultLevel, defaultLength }: { defaultLevel:
           value={length}
           onChange={setLength}
           options={[
-            { value: "long", label: "Long", hint: "deep review · 15–20 papers" },
-            { value: "medium", label: "Medium", hint: "10–12 papers" },
+            { value: "long", label: "Long", hint: "deep review · 15–20 papers", locked: !lengthAllowedBy(maxLength, "long") },
+            { value: "medium", label: "Medium", hint: "10–12 papers", locked: !lengthAllowedBy(maxLength, "medium") },
             { value: "short", label: "Short", hint: "6–8 papers" },
           ]}
         />

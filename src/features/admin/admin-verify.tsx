@@ -51,7 +51,7 @@ export function AdminVerify({ hasFactors, emailFallback }: { hasFactors: boolean
   return (
     <div className="grid-paper flex min-h-dvh flex-col">
       <header className="flex h-12 items-center px-4">
-        <Logo href="/research/new" />
+        <Logo href="/home" />
       </header>
       <main id="main" className="flex flex-1 items-center justify-center px-4 py-8">
         <div className="w-full max-w-md space-y-5 rounded-lg border bg-card p-6">

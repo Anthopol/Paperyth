@@ -7,6 +7,8 @@ import { api } from "@/lib/browser/api";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Switch } from "@/components/ui/switch";
+import { useEntitlements } from "@/lib/browser/use-entitlements";
+import { NOT_ON_PLAN } from "@/lib/plan-access";
 import { Input } from "@/components/ui/input";
 
 /** Visibility toggle (private by default) and the public link. */
@@ -16,6 +18,9 @@ export function ShareDialog({ collectionId, visibility, slug, onChanged }: { col
   const [state, setState] = useState({ visibility, slug });
   const url = state.slug && typeof window !== "undefined" ? `${window.location.origin}/r/${state.slug}` : "";
   const isPublic = state.visibility === "public";
+  const ent = useEntitlements();
+  // Making a page private again is always allowed; publishing needs the plan feature.
+  const publishLocked = !isPublic && ent !== null && !ent.public_pages;
 
   async function toggle(next: boolean) {
     setBusy(true);
@@ -47,8 +52,9 @@ export function ShareDialog({ collectionId, visibility, slug, onChanged }: { col
               {isPublic ? <Globe className="size-4 text-ok" /> : <Lock className="size-4" />}
               {isPublic ? "Public page" : "Private"}
             </span>
-            <Switch checked={isPublic} disabled={busy} onCheckedChange={(v) => toggle(Boolean(v))} aria-label="Public page" />
+            <Switch checked={isPublic} disabled={busy || publishLocked} onCheckedChange={(v) => toggle(Boolean(v))} aria-label="Public page" />
           </label>
+          {publishLocked && <p className="meta">Public pages: {NOT_ON_PLAN.toLowerCase()}.</p>}
           {isPublic && url && (
             <div className="space-y-2">
               <div className="flex gap-2">

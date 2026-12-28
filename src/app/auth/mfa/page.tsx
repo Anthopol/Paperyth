@@ -7,11 +7,11 @@ import { Logo } from "@/components/shell/logo";
 
 function Inner() {
   const router = useRouter();
-  const next = useSearchParams().get("next") ?? "/research/new";
+  const next = useSearchParams().get("next") ?? "/home";
   return (
     <MfaVerify
       onVerified={() => {
-        router.replace(next.startsWith("/") ? next : "/research/new");
+        router.replace(next.startsWith("/") ? next : "/home");
         router.refresh();
       }}
     />

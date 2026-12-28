@@ -23,7 +23,7 @@ export default async function PricingPage() {
   return (
     <div className="min-h-dvh">
       <header className="flex h-12 items-center justify-between border-b px-4">
-        <Logo href={uid ? "/research/new" : "/"} />
+        <Logo href={uid ? "/home" : "/"} />
         <Link href={uid ? "/settings/billing" : "/sign-in?next=/pricing"} className="font-mono text-xs text-muted-foreground hover:text-foreground">
           {uid ? "billing" : "sign in"}
         </Link>

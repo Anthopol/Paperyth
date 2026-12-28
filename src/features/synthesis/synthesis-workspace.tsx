@@ -20,6 +20,7 @@ import { AnnotationsPanel, NoteComposer } from "./annotations-panel";
 import { SynthesisActions } from "./actions";
 import type { Annotation, SynthesisData } from "./types";
 
+import { confirmDialog } from "@/components/confirm-dialog";
 const LEVEL = { beginner: "Beginner", professional: "Professional" } as Record<string, string>;
 
 function subscribeWide(cb: () => void) {
@@ -115,8 +116,8 @@ export function SynthesisWorkspace({ collectionId }: { collectionId: string }) {
     }
   }
 
-  function cancelEdit() {
-    if (dirty && !confirm("Discard your unsaved edits?")) return;
+  async function cancelEdit() {
+    if (dirty && !(await confirmDialog({ title: "Discard your unsaved edits?", confirmLabel: "Discard", destructive: true }))) return;
     setDirty(false);
     setMode("read");
     setTitle(data?.synthesis.title ?? "");

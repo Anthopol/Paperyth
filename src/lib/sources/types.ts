@@ -16,7 +16,7 @@ export type PaperRecord = {
   source: string;
 };
 
-export type SearchFilters = { yearFrom?: number | null; yearTo?: number | null; perPage?: number };
+export type SearchFilters = { yearFrom?: number | null; yearTo?: number | null; perPage?: number; openAccessOnly?: boolean };
 
 /** Paper source adapter (OpenAlex, CORE, …). */
 export interface PaperSource {

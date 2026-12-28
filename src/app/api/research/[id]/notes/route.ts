@@ -39,6 +39,16 @@ export const POST = withUser<{ id: string }>(async ({ supabase, user, params }) 
     );
     const failed = settled.find((x): x is PromiseRejectedResult => x.status === "rejected");
     if (failed) throw failed.reason; // notes already written are kept; the step pauses or retries
+    // Open-access PDFs were just read: show which papers really had their full text.
+    const batchPapers = batch.map((r) => r.paper_id).filter((x): x is string => Boolean(x));
+    if (batchPapers.length) {
+      const { data: ft } = await admin.from("papers").select("id, has_fulltext").in("id", batchPapers);
+      await Promise.all(
+        ((ft ?? []) as { id: string; has_fulltext: boolean }[]).map((p) =>
+          supabase.from("collection_papers").update({ is_abstract_only: !p.has_fulltext }).eq("collection_id", id).eq("paper_id", p.id),
+        ),
+      );
+    }
     const processed = batch.length;
     const remaining = todo.length - processed;
     const total = rows.length;

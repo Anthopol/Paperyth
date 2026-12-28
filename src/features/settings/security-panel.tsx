@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
 import { useAction } from "@/lib/browser/use-action";
+import { confirmDialog } from "@/components/confirm-dialog";
 type PasskeyItem = { id: string; friendly_name?: string; created_at: string; last_used_at?: string };
 type FactorItem = { id: string; factor_type: string; friendly_name?: string; status: string; created_at: string };
 
@@ -48,6 +49,7 @@ export function PasskeysSection({ enabled }: { enabled: boolean }) {
   }
 
   async function remove(id: string) {
+    if (!(await confirmDialog({ title: "Remove this passkey?", body: "You won't be able to sign in with it any more.", confirmLabel: "Remove", destructive: true }))) return;
     const { error } = await supabase.auth.passkey.delete({ passkeyId: id });
     if (error) toast.error(error.message);
     else load();
@@ -142,6 +144,7 @@ export function MfaSection({ onChange, compact }: { onChange?: (factors: FactorI
   }
 
   async function remove(id: string) {
+    if (!(await confirmDialog({ title: "Remove this second factor?", body: "Only do this for a device you no longer use.", confirmLabel: "Remove", destructive: true }))) return;
     const { error } = await supabase.auth.mfa.unenroll({ factorId: id });
     if (error) toast.error(error.message);
     else load();

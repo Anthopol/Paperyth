@@ -9,16 +9,17 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { NativeSelect } from "@/components/native-select";
-
 import { useAction } from "@/lib/browser/use-action";
-export function ProfileForm({ profile, email }: { profile: Profile & { bio?: string | null }; email: string | null }) {
+import { clampLength, lengthAllowedBy, NOT_ON_PLAN, type Length } from "@/lib/plan-access";
+
+export function ProfileForm({ profile, email, maxLength }: { profile: Profile & { bio?: string | null }; email: string | null; maxLength: Length }) {
   const router = useRouter();
   const [form, setForm] = useState({
     display_name: profile.display_name ?? "",
     username: profile.username ?? "",
     bio: profile.bio ?? "",
     default_level: profile.default_level,
-    default_length: profile.default_length,
+    default_length: clampLength(profile.default_length, maxLength),
   });
   const [saving, setSaving] = useState(false);
 
@@ -69,10 +70,20 @@ export function ProfileForm({ profile, email }: { profile: Profile & { bio?: str
         <div className="space-y-1.5">
           <Label htmlFor="len">Default length</Label>
           <NativeSelect id="len" value={form.default_length} onChange={(e) => setForm({ ...form, default_length: e.target.value as Profile["default_length"] })}>
-            <option value="long">Long deep review</option>
-            <option value="medium">Medium</option>
-            <option value="short">Short</option>
+            {(
+              [
+                ["long", "Long deep review"],
+                ["medium", "Medium"],
+                ["short", "Short"],
+              ] as const
+            ).map(([v, label]) => (
+              <option key={v} value={v} disabled={!lengthAllowedBy(maxLength, v)}>
+                {label}
+                {lengthAllowedBy(maxLength, v) ? "" : ` · ${NOT_ON_PLAN}`}
+              </option>
+            ))}
           </NativeSelect>
+          {maxLength !== "long" && <p className="meta">Your plan allows up to {maxLength}.</p>}
         </div>
       </div>
       <Button type="submit" pending={saveAction.pending} disabled={saving}>

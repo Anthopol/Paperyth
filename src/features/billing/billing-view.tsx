@@ -8,6 +8,7 @@ import { toastError } from "@/lib/browser/upgrade";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { money } from "./pricing";
 
+import { confirmDialog } from "@/components/confirm-dialog";
 type Billing = {
   plan: { id: string; name: string; description: string | null };
   status: string;
@@ -30,7 +31,15 @@ export function BillingView() {
   useEffect(load, [load]);
 
   async function cancel() {
-    if (!data || !confirm(`Cancel ${data.plan.name}? You keep it until ${date(data.subscription?.current_period_end ?? data.currentPeriodEnd)}, then move to Free.`)) return;
+    if (!data) return;
+    const ok = await confirmDialog({
+      title: `Cancel ${data.plan.name}?`,
+      body: `You keep it until ${date(data.subscription?.current_period_end ?? data.currentPeriodEnd)}, then move to Free.`,
+      confirmLabel: "Cancel subscription",
+      cancelLabel: "Keep it",
+      destructive: true,
+    });
+    if (!ok) return;
     setBusy(true);
     try {
       await api("/api/billing/cancel", { body: {} });

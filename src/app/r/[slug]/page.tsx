@@ -21,7 +21,17 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     description: desc,
     alternates: { canonical: url },
     authors: [{ name: p.author }],
-    openGraph: { type: "article", url, title: p.title, description: desc, siteName: "Paperyth", publishedTime: p.publishedAt ?? undefined, modifiedTime: p.updatedAt ?? undefined, authors: [p.author], tags: p.tags },
+    openGraph: {
+      type: "article",
+      url,
+      title: p.title,
+      description: desc,
+      siteName: "Paperyth",
+      publishedTime: p.publishedAt ?? undefined,
+      modifiedTime: p.updatedAt ?? undefined,
+      authors: [p.author],
+      tags: p.tags,
+    },
     twitter: { card: "summary_large_image", title: p.title, description: desc },
   };
 }
@@ -29,7 +39,10 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 function Commentary({ p }: { p: PublicSynthesis }) {
   if (!p.commentary) return null;
   return (
-    <section aria-label="Researcher's commentary" className="rounded-lg border border-dashed bg-muted/30 px-4 py-4 md:px-6">
+    <section
+      aria-label="Researcher's commentary"
+      className="bg-muted/30 rounded-lg border border-dashed px-4 py-4 md:px-6"
+    >
       <h2 className="kicker mb-2">Researcher&apos;s commentary</h2>
       <DocView doc={p.commentary} />
     </section>
@@ -43,16 +56,33 @@ export default async function PublicSynthesisPage({ params }: Props) {
   const audio = p.audio ? await publicAudioUrl(p.audio.storagePath) : null;
   const cited = new Set<string>();
   JSON.stringify(p.doc).replace(/"alias":"(P\d+)"/g, (_, a: string) => (cited.add(a), ""));
-  const refs = [...p.references].sort((a, b) => (a.authors[0]?.name ?? a.title).localeCompare(b.authors[0]?.name ?? b.title));
+  const refs = [...p.references].sort((a, b) =>
+    (a.authors[0]?.name ?? a.title).localeCompare(b.authors[0]?.name ?? b.title),
+  );
   const used = refs.filter((r) => cited.has(r.alias));
   const rest = refs.filter((r) => !cited.has(r.alias));
-  const date = p.publishedAt ? new Date(p.publishedAt).toLocaleDateString("en", { year: "numeric", month: "long", day: "numeric" }) : null;
+  const date = p.publishedAt
+    ? new Date(p.publishedAt).toLocaleDateString("en", {
+        year: "numeric",
+        month: "long",
+        day: "numeric",
+      })
+    : null;
 
   const refItem = (r: PublicSynthesis["references"][number]) => (
-    <li key={r.alias} id={`ref-${r.alias}`} className="scroll-mt-6 font-serif text-[15px] leading-snug">
+    <li
+      key={r.alias}
+      id={`ref-${r.alias}`}
+      className="scroll-mt-6 font-serif text-[15px] leading-snug [overflow-wrap:anywhere]"
+    >
       {authorLine(r.authors, 6)} ({r.year ?? "n.d."}).{" "}
       {r.url ? (
-        <a href={r.url} target="_blank" rel="noopener noreferrer" className="italic underline-offset-2 hover:underline">
+        <a
+          href={r.url}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="italic underline-offset-2 hover:underline"
+        >
           {r.title}
         </a>
       ) : (
@@ -60,13 +90,15 @@ export default async function PublicSynthesisPage({ params }: Props) {
       )}
       {r.venue ? <span className="text-muted-foreground">. {r.venue}</span> : null}
       {r.doi ? <span className="meta ml-1">doi:{r.doi}</span> : null}
-      {r.abstractOnly && <span className="meta ml-1 text-warn">· abstract only</span>}
-      {r.uploaded && <span className="meta ml-1">· the researcher&apos;s own document (not public)</span>}
+      {r.abstractOnly && <span className="meta text-warn ml-1">· abstract only</span>}
+      {r.uploaded && (
+        <span className="meta ml-1">· the researcher&apos;s own document (not public)</span>
+      )}
     </li>
   );
 
   return (
-    <div className="min-h-dvh bg-background">
+    <div className="bg-background min-h-dvh overflow-x-clip">
       <header className="border-b">
         <div className="mx-auto flex max-w-3xl items-center justify-between px-4 py-3">
           <Link href="/" className="font-mono text-sm tracking-tight">
@@ -79,19 +111,29 @@ export default async function PublicSynthesisPage({ params }: Props) {
         <header className="space-y-3">
           <p className="kicker flex flex-wrap gap-x-3">
             <span>{p.level}</span>
-            {p.yearFrom || p.yearTo ? <span>{`${p.yearFrom ?? "…"}–${p.yearTo ?? "…"}`}</span> : null}
+            {p.yearFrom || p.yearTo ? (
+              <span>{`${p.yearFrom ?? "…"}–${p.yearTo ?? "…"}`}</span>
+            ) : null}
             <span>{p.references.length} papers</span>
             {p.wordCount ? <span>{p.wordCount.toLocaleString()} words</span> : null}
           </p>
-          <h1 className="font-serif text-3xl leading-tight text-balance md:text-5xl">{p.title}</h1>
-          <p className="font-serif text-muted-foreground">
+          <h1 className="font-serif text-3xl leading-tight text-balance [overflow-wrap:anywhere] md:text-5xl">
+            {p.title}
+          </h1>
+          <p className="text-muted-foreground font-serif">
             by {p.author}
             {date ? ` · ${date}` : ""}
           </p>
-          {p.tags.length > 0 && <p className="flex flex-wrap gap-2 font-mono text-xs text-muted-foreground">{p.tags.map((t) => `#${t}`).join("  ")}</p>}
+          {p.tags.length > 0 && (
+            <p className="text-muted-foreground flex flex-wrap gap-2 font-mono text-xs">
+              {p.tags.map((t) => `#${t}`).join("  ")}
+            </p>
+          )}
         </header>
 
-        {audio && p.audio && <PublicAudio src={audio} chapters={p.audio.chapters} mode={p.audio.mode} />}
+        {audio && p.audio && (
+          <PublicAudio src={audio} chapters={p.audio.chapters} mode={p.audio.mode} />
+        )}
         {p.commentaryPosition === "top" && <Commentary p={p} />}
         <DocView doc={p.doc} />
         {p.commentaryPosition === "bottom" && <Commentary p={p} />}
@@ -107,7 +149,10 @@ export default async function PublicSynthesisPage({ params }: Props) {
               <ul className="space-y-2.5">{rest.map(refItem)}</ul>
             </>
           )}
-          <p className="meta pt-2">Citations marked “abs” were read from the abstract only. Every citation points to a real paper in this list.</p>
+          <p className="meta pt-2">
+            Citations marked “abs” were read from the abstract only. Every citation points to a real
+            paper in this list.
+          </p>
         </section>
       </article>
       <footer className="border-t">

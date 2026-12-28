@@ -11,6 +11,7 @@ import { MicButton } from "@/features/voice/mic-button";
 import { cn } from "@/lib/utils";
 import type { Annotation } from "./types";
 
+import { confirmDialog } from "@/components/confirm-dialog";
 /** Uploads a voice note clip to the user's private audio folder. */
 async function uploadClip(blob: Blob): Promise<string | null> {
   const sb = createClient();
@@ -55,6 +56,7 @@ function NoteCard({ a, active, onSelect, onChanged, onDeleted }: { a: Annotation
     }
   }
   async function remove() {
+    if (!(await confirmDialog({ title: "Delete this note?", destructive: true }))) return;
     try {
       await api(`/api/annotations/${a.id}`, { method: "DELETE" });
       onDeleted(a.id);

@@ -9,7 +9,7 @@ async function configured(page: Page) {
 test.describe("public pages", () => {
   test("home explains the product and links to sign-in", async ({ page }) => {
     await page.goto("/");
-    await expect(page.getByRole("heading", { level: 1 })).toContainText("cited synthesis");
+    await expect(page.getByRole("heading", { level: 1 })).toContainText("review of real papers");
     await expect(page.getByRole("link", { name: "Sign in" })).toBeVisible();
   });
 

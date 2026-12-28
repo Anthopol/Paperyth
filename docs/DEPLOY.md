@@ -21,8 +21,9 @@ Keep a private note open while you work: you'll collect keys in one place, then 
 - [x] Same page, **Secret keys** section: reveal (or create) a secret key (`sb_secret_…`) and copy it into `SUPABASE_SERVICE_ROLE_KEY`. Server only: never put it in a `NEXT_PUBLIC_` variable.
       Older projects can instead use the **Legacy API Keys** tab: `anon` → `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `service_role` → `SUPABASE_SERVICE_ROLE_KEY`. Don't mix new and legacy keys.
 - [x] SQL Editor: paste all of `supabase/migrations/0001_init.sql` and run it.
-- [ ] SQL Editor: paste all of `supabase/migrations/0002_reliability.sql` and run it (one open invite per email; a column for plan-change errors). Safe to run more than once.
       If `create extension` fails, enable **vector** under Database → Extensions and run it again.
+- [ ] Later migrations (`0002_reliability.sql`, `0003_fulltext.sql`, …) are applied automatically by the **Database migrations** GitHub workflow once its secret is set (section 9). No more pasting SQL.
+      Without the workflow: paste each newer file into the SQL Editor once, in number order. They are written to be safe to run more than once.
 - [x] Table Editor lists `profiles`, `collections`, `syntheses`, `papers` and the other tables.
 - [x] Storage has an `audio` bucket that is **not** public.
 - [x] SQL Editor: `select tablename from pg_tables where schemaname='public' and not rowsecurity;` returns **0 rows**.
@@ -113,6 +114,12 @@ Keep a private note open while you work: you'll collect keys in one place, then 
 - [ ] Actions tab → **Keep Supabase awake** → Run workflow → it succeeds.
 - [ ] Actions tab → **Billing sweep** → Run workflow → it succeeds.
 - [ ] The **CI** workflow on the latest push is green.
+- [ ] Database migrations:
+  - [ ] Supabase → **Connect** → **Session pooler** → copy the URI (`postgresql://postgres.<ref>:[YOUR-PASSWORD]@aws-…pooler.supabase.com:5432/postgres`). Put your database password in it; if the password has symbols like `@ # / ?`, reset it to letters and digits or URL-encode them.
+        Use the **Session pooler**, not "Direct connection": GitHub's runners can't reach the direct host (IPv6 only).
+  - [ ] Repo → Settings → Secrets and variables → Actions → add `SUPABASE_DB_URL` with that URI.
+  - [ ] Actions tab → **Database migrations** → Run workflow. The first run marks `0001` as already applied (you pasted it by hand) and applies `0002`, `0003`. The log ends with a table where every migration has a Remote column.
+  - [ ] From now on, any push to `main` that adds a file in `supabase/migrations/` applies it by itself.
 
 ## 10. Security smoke test
 

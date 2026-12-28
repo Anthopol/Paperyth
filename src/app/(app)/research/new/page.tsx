@@ -1,11 +1,13 @@
 import type { Metadata } from "next";
 import { requireSession } from "@/lib/auth/session";
 import { NewResearchForm } from "@/features/research/new-research-form";
+import { getEntitlements } from "@/lib/entitlements";
 
 export const metadata: Metadata = { title: "New research" };
 
 export default async function NewResearchPage() {
-  const { profile } = await requireSession();
+  const { userId, profile } = await requireSession();
+  const ent = await getEntitlements(userId);
   return (
     <div className="mx-auto max-w-2xl px-4 py-8 md:px-8 md:py-12">
       <p className="kicker">new research</p>
@@ -14,7 +16,7 @@ export default async function NewResearchPage() {
         Describe an idea in your own words. Paperyth turns it into a search plan, finds real papers and proposes a set
         for you to curate.
       </p>
-      <NewResearchForm defaultLevel={profile.default_level} defaultLength={profile.default_length} />
+      <NewResearchForm defaultLevel={profile.default_level} defaultLength={profile.default_length} maxLength={ent.max_length} />
     </div>
   );
 }

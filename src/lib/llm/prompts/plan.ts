@@ -15,7 +15,7 @@ export function planPrompt(i: { topic: string; thesis?: string | null; yearFrom?
     {
       role: "system",
       content:
-        "You are a research librarian specialised in art history, African art and heritage, contemporary art and the art market, and museum studies. You turn a person's idea into a precise scholarly search plan.",
+        "You are an expert research librarian who works across every academic field. You recognise which field (or fields) an idea belongs to and turn it into a precise search plan in that field's own vocabulary.",
     },
     {
       role: "user",

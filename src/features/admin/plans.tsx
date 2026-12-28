@@ -1,5 +1,6 @@
 "use client";
 
+import { toast } from "sonner";
 import { useState } from "react";
 import { Plus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -11,6 +12,7 @@ import { adminCall, useAdmin } from "./use-admin";
 import { EntitlementsForm } from "./user-detail";
 
 import { useAction } from "@/lib/browser/use-action";
+import { confirmDialog } from "@/components/confirm-dialog";
 type Price = { id: string; gateway: string; currency: string; interval: string; amount_minor: number; gateway_plan_code: string | null; active: boolean };
 type Ent = Parameters<typeof EntitlementsForm>[0]["value"];
 type Plan = { id: string; name: string; description: string | null; entitlements: Ent; is_public: boolean; sort: number; active: boolean; users: number; prices: Price[] };
@@ -39,7 +41,8 @@ function PriceRow({ p, onChange }: { p: Price; onChange: () => void }) {
           variant="ghost"
           aria-label="Delete price"
           onClick={async () => {
-            if (confirm("Delete this price?") && (await adminCall(`/api/admin/prices/${p.id}`, "DELETE", undefined, "Deleted"))) onChange();
+            if (!(await confirmDialog({ title: "Delete this price?", body: "People already paying it keep their subscription; new checkouts can't use it.", destructive: true }))) return;
+            if (await adminCall(`/api/admin/prices/${p.id}`, "DELETE", undefined, "Deleted")) onChange();
           }}
         >
           <Trash2 />
@@ -57,7 +60,9 @@ function PlanCard({ plan, onChange }: { plan: Plan; onChange: () => void }) {
   async function addPrice(e: React.FormEvent) {
     e.preventDefault();
     const amount = Number(price.amount);
-    if (!Number.isFinite(amount) || amount <= 0) return;
+    if (!Number.isFinite(amount) || amount <= 0) return void toast.error("Enter an amount greater than 0");
+    if (!/^[A-Z]{3}$/.test(price.currency)) return void toast.error("Currency is a 3-letter code, e.g. NGN");
+    if (!/^[a-z0-9_-]{2,40}$/.test(price.gateway.trim())) return void toast.error("Gateway is a short id, e.g. paystack");
     const ok = await adminCall(`/api/admin/plans/${plan.id}/prices`, "POST", { gateway: price.gateway, currency: price.currency, interval: price.interval, amount_minor: Math.round(amount * 100) }, "Price added");
     if (ok) {
       setPrice({ ...price, amount: "" });

@@ -3,7 +3,7 @@
 Store these in `src/lib/llm/prompts/*.ts` as functions. Every structured output gets a zod schema. `{…}` are variables.
 
 ## 1. Search plan (`plan`)
-System: You are a research librarian specialised in art history, African art and heritage, contemporary art and the art market, and museum studies. You turn a person's idea into a precise scholarly search plan.
+System: You are an expert research librarian who works across every academic field. You recognise which field (or fields) an idea belongs to and turn it into a precise search plan in that field's own vocabulary.
 User:
 ```
 Idea: {topic}
@@ -40,7 +40,7 @@ Return JSON: {
 ```
 
 ## 3. Outline (`outline`)
-System: You are a senior art historian planning a long, rigorous synthesis (literature review) of the provided papers. Organise by themes and debates, not paper by paper.
+System: You are a senior researcher in the field of the provided papers, planning a long, rigorous synthesis (literature review) of them. Organise by themes and debates, not paper by paper.
 User:
 ```
 Topic: {topic} | Thesis to address (optional): {thesis}

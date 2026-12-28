@@ -8,6 +8,7 @@ import { MfaSection } from "@/features/settings/security-panel";
 import { AdminPage, Section, when } from "./ui";
 import { adminCall, useAdmin } from "./use-admin";
 
+import { confirmDialog } from "@/components/confirm-dialog";
 type D = {
   aal: string | null;
   via: string | null;
@@ -33,7 +34,7 @@ export function Security() {
   const hasTotp = data?.factors.some((f) => f.type === "totp");
 
   async function generate() {
-    if (data?.recoveryCodes.total && !confirm("Make new recovery codes? The old ones stop working.")) return;
+    if (data?.recoveryCodes.total && !(await confirmDialog({ title: "Make new recovery codes?", body: "The old ones stop working.", confirmLabel: "Make new codes", destructive: true }))) return;
     const r = await adminCall<{ codes: string[] }>("/api/admin/recovery-codes", "POST", {});
     if (r) {
       setCodes(r.codes);
@@ -48,7 +49,7 @@ export function Security() {
     URL.revokeObjectURL(a.href);
   }
   async function removeFactor(id: string) {
-    if (!confirm("Remove this factor? Only do this for a device you've lost.")) return;
+    if (!(await confirmDialog({ title: "Remove this sign-in factor?", body: "Only do this for a device you've lost.", confirmLabel: "Remove", destructive: true }))) return;
     if (await adminCall(`/api/admin/security/factors/${id}`, "DELETE", undefined, "Removed")) reload();
   }
 

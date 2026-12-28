@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
 
+import { confirmDialog } from "@/components/confirm-dialog";
 /** "Compare with AI original": paragraph diff, plus revert. */
 export function CompareDialog({ open, onOpenChange, collectionId, current, onReverted }: { open: boolean; onOpenChange: (o: boolean) => void; collectionId: string; current: JSONNode | null; onReverted: () => void }) {
   const [ops, setOps] = useState<DiffOp[] | null>(null);
@@ -30,7 +31,7 @@ export function CompareDialog({ open, onOpenChange, collectionId, current, onRev
   }, [open, current, collectionId]);
 
   async function revert() {
-    if (!confirm("Replace your edited text with the AI original? Your annotations stay but may move.")) return;
+    if (!(await confirmDialog({ title: "Replace your edits with the AI original?", body: "Your annotations stay but may move.", confirmLabel: "Replace", destructive: true }))) return;
     try {
       await api(`/api/research/${collectionId}/synthesis/revert`, { method: "POST", body: {} });
       toast.success("Reverted to the AI original");

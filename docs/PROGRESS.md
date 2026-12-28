@@ -570,3 +570,43 @@ How to check (Paystack **test** keys only):
 - Verified in Chromium against a production build: a double click on "Email me a sign-in link" sent one request.
 - Note: `npm run build:webpack` (local, low memory) doesn't run Tailwind (Next uses its Turbopack plugin); pages look
   unstyled there. `npm run build` / Vercel use Turbopack and are styled.
+
+### 2026-12-28 — Any field, full text, home and landing, plan limits in the UI, fixes
+
+- **Any field, not only art** (Francis's decision). The plan and outline prompts now detect the field from the idea
+  (`docs/PROMPTS.md`). Copy no longer says "art scholarship".
+- **Full text, on the server** (Francis's decision; an exception to "PDF parsing on the device"):
+  - Why most papers were "abstract only": CORE changed its API (`_exists_:fullText` now errors, search no longer
+    returns text, downloads answer 403 to servers), so nothing was ever marked full text.
+  - Now: discovery also runs an open-access-only search, and before a paper's note is written,
+    `src/lib/research/fulltext.ts` downloads its open-access PDF (OpenAlex `best_oa_location`; 15 MB, 12 s, only
+    public http(s) hosts) and extracts the text with `unpdf`. Done once per paper (shared cache); a failed attempt
+    is retried after 7 days (`papers.fulltext_tried_at`, migration `0003_fulltext.sql`). The research's "abstract only"
+    marks are updated from what was really read. Ranking prefers papers with a readable PDF.
+- **Home** (`/home`): greeting, stats, recent research, review due, shortcuts. The logo, sign-in and the installed
+  app open it. **Landing page** (`/`) rewritten for signed-out visitors; signed-in visitors go to `/home`.
+- **Admin:** admin link in the mobile header (admins only). `/admin` stays a 404 for everyone else (checked on the
+  server: role + second factor). "my access" in the admin header opens your own user page, where you can change
+  your own plan and limits (role and suspension stay locked for yourself). A plan given by an admin is active with
+  no end date.
+- **Plan limits shown, not just enforced:** length options above the plan are shown locked ("Not on your plan") in
+  New research and Settings (the server refuses them too); podcast mode, public pages, uploads and cloud audio
+  saves are locked when the plan doesn't include them.
+- **Confirm dialogs:** one app dialog (`src/components/confirm-dialog.tsx`) replaces every browser `confirm()`;
+  every delete/remove/revoke asks first.
+- **Validation:** invites need a valid email (or "Create a code only"); price fields show what's wrong; API zod
+  errors say which field failed.
+- **PDF export crash** ("unsupported number: -1.0182602728687672e+22", any synthesis over ~20 pages): a react-pdf
+  bug multiplies an inherited unitless line height again on every page for the repeating footer. Line height now
+  sits on the body, not the page. Text the built-in fonts can't draw is cleaned, and if justified layout fails the
+  PDF is made again left-aligned. Tests: `tests/pdf-export.test.ts`, `tests/pdf-edge.test.ts`.
+- **Public page scrolled sideways on phones:** several citation chips in a row with no space between them formed
+  one unbreakable 550 px "word". Chips are now their own boxes with a break point after each. Checked at 412 px:
+  page width = screen width.
+- **Read aloud "no available backend found … Failed to get GPU adapter":** the worker now asks for a GPU adapter
+  before trying WebGPU, and if loading still fails, starts a fresh WASM-only worker.
+- **Knowledge map legend** now explains the lines: grey = a research uses a paper / has a tag; thick accent =
+  one paper cites another; dotted blue = similar topic (by meaning).
+- **Migrations run themselves:** `.github/workflows/migrations.yml` applies new files in `supabase/migrations/` on
+  push to main (Supabase CLI, `db push`), after marking the hand-run `0001` as applied. Needs the
+  `SUPABASE_DB_URL` secret (Session pooler URI), see `docs/DEPLOY.md` §9.

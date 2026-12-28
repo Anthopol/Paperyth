@@ -9,6 +9,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { QuizPlayer } from "./quiz-player";
 import type { PlayItem, Question, RefMap } from "./types";
 
+import { confirmDialog } from "@/components/confirm-dialog";
 type QuizData = {
   quiz: { id: string; created_at: string; questions: Question[]; complete: boolean } | null;
   last?: Record<string, boolean | null>;
@@ -115,7 +116,7 @@ export function QuizWorkspace({ collectionId }: { collectionId: string }) {
             <Button variant="ghost" size="sm" onClick={() => setSession((s) => s + 1)}>
               <RefreshCw /> Restart
             </Button>
-            <Button variant="ghost" size="sm" onClick={() => confirm("Write a new set of questions? This uses one of today's quiz generations.") && generate(true)}>
+            <Button variant="ghost" size="sm" onClick={async () => (await confirmDialog({ title: "Write a new set of questions?", body: "This uses one of today's quiz generations.", confirmLabel: "Write new questions" })) && generate(true)}>
               <Sparkles /> New questions
             </Button>
             <Link href="/review" className="meta ml-auto self-center hover:text-foreground">

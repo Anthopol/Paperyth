@@ -71,27 +71,29 @@ export function core(opts: { apiKey?: string; sleep?: Sleep } = {}): PaperSource
   return {
     id: "core",
     async search(query, filters) {
-      const q = [`(${query})`, "_exists_:fullText", ...yearQuery(filters)].join(" AND ");
+      // CORE's search no longer supports a full-text filter (it now fails the whole query), so
+      // keep the papers that have a PDF to read; their text is extracted when notes are written.
+      const q = [`(${query})`, ...yearQuery(filters)].join(" AND ");
       const data = await get(q, Math.min(filters?.perPage ?? 30, 100));
-      return data.results.map(mapCore);
+      return data.results.filter((w) => w.downloadUrl || w.fullText).map(mapCore);
     },
     async getByIds(ids) {
       if (!ids.length) return [];
       const data = await get(ids.map((id) => `id:${id}`).join(" OR "), ids.length);
       return data.results.map(mapCore);
     },
-    /** Looks up many DOIs in batched queries; returns full-text records keyed by lowercase DOI. */
+    /** Looks up many DOIs in batched queries; returns records with full text or a PDF link, keyed by lowercase DOI. */
     async fullTextByDois(dois) {
       const found = new Map<string, PaperRecord>();
       const unique = [...new Set(dois.map((d) => d.toLowerCase()))];
       for (let i = 0; i < unique.length; i += 20) {
         const batch = unique.slice(i, i + 20);
-        const q = `(${batch.map((d) => `doi:"${d}"`).join(" OR ")}) AND _exists_:fullText`;
+        const q = batch.map((d) => `doi:"${d}"`).join(" OR ");
         try {
           const data = await get(q, 40);
           for (const w of data.results) {
             const rec = mapCore(w);
-            if (rec.doi && rec.hasFulltext && !found.has(rec.doi)) found.set(rec.doi, rec);
+            if (rec.doi && (rec.hasFulltext || rec.oaUrl) && !found.has(rec.doi)) found.set(rec.doi, rec);
           }
         } catch {
           // CORE is best-effort: a failure just means fewer full texts.

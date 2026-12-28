@@ -260,3 +260,41 @@ describe("free-model resilience", () => {
     expect((await router.callLLM({ task: "note", messages: msgs })).status).toBe("failed");
   });
 });
+
+describe("daily limits and busy models", () => {
+  it("skips an overloaded (503) model for a minute instead of waiting on it for every paper", async () => {
+    const busy = () => new ProviderError("HTTP 503: high demand", 503, true);
+    const { router, calls } = harness([cfg({ provider: "gemini" }), cfg({ provider: "openrouter" })], { gemini: busy, openrouter: () => "ok" });
+    await router.callLLM({ task: "outline", messages: msgs });
+    await router.callLLM({ task: "outline", messages: msgs });
+    expect(calls).toEqual(["gemini", "openrouter", "openrouter"]);
+  });
+
+  it("checks limits per model for Gemini and Groq, per account for OpenRouter", async () => {
+    const asked: [string, string | undefined][] = [];
+    const router = createRouter({
+      loadConfigs: async () => [cfg({ provider: "gemini", model: "flash", rpd: 20 }), cfg({ provider: "openrouter", model: "x:free", rpd: 50 })],
+      adapterFor: (c) => ({ id: c.provider, chat: async () => { throw new ProviderError("HTTP 400", 400, false); }, estimateCost: () => 0 }),
+      stats: async (p, m) => {
+        asked.push([p, m]);
+        return { minuteRequests: 0, minuteTokens: 0, dayRequests: 0 };
+      },
+      log: async () => undefined,
+    });
+    await router.callLLM({ task: "outline", messages: msgs });
+    expect(asked).toEqual([["gemini", "flash"], ["openrouter", undefined]]);
+  });
+
+  it("GEMINI_MODEL and GROQ_MODEL accept a comma-separated list", async () => {
+    const before = { g: process.env.GEMINI_MODEL, q: process.env.GROQ_MODEL };
+    process.env.GEMINI_MODEL = "gemini-a, gemini-b";
+    process.env.GROQ_MODEL = "groq-a";
+    const { envModels } = await import("@/lib/llm/config");
+    expect(envModels("gemini")).toEqual(["gemini-a", "gemini-b"]);
+    expect(envModels("groq")).toEqual(["groq-a"]);
+    for (const [k, v] of [["GEMINI_MODEL", before.g], ["GROQ_MODEL", before.q]] as const) {
+      if (v === undefined) delete process.env[k];
+      else process.env[k] = v;
+    }
+  });
+});

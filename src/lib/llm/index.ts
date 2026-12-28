@@ -38,7 +38,7 @@ export function adapterFor(cfg: ProviderConfig): LLMProvider | null {
 export const router = createRouter({
   loadConfigs: () => loadProviderConfigs(createAdminClient()),
   adapterFor,
-  stats: (provider) => dbUsageStats(createAdminClient(), provider),
+  stats: (provider, model) => dbUsageStats(createAdminClient(), provider, model),
   log: (entry) => logUsage(createAdminClient(), entry),
 });
 

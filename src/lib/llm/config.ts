@@ -18,13 +18,20 @@ type Row = {
   tiers: string[] | null;
 };
 
+const list = (v: string | undefined) =>
+  (v ?? "")
+    .split(",")
+    .map((s) => s.trim())
+    .filter(Boolean);
+
 /** Env defaults for a provider whose row has no model (model IDs are never hard-coded). */
 export function envModels(provider: string): string[] {
   switch (provider) {
+    // Each may be a comma-separated list, tried in order.
     case "groq":
-      return env.groqModel() ? [env.groqModel()!] : [];
+      return list(env.groqModel());
     case "gemini":
-      return env.geminiModel() ? [env.geminiModel()!] : [];
+      return list(env.geminiModel());
     case "openrouter":
       return env.openrouterModels();
     case "anthropic":

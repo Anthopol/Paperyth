@@ -532,3 +532,14 @@ How to check (Paystack **test** keys only):
   with `reasoning_effort: low`.
 - Found while debugging: Groq returned `403 Access denied. Please check your network settings` to every call from
   the dev machine's network (also to plain curl). That is Groq blocking the connection/IP, not the code.
+
+### 2026-12-28 — Why writing was slow, and fixes
+
+- Daily caps counted *failed* attempts: Gemini reached its 20/day cap after 12 "high demand" errors and was then
+  skipped all day. The daily count now only includes answered requests, per model for Gemini/Groq (their free
+  limits are per model) and per account for OpenRouter (50 free requests/day across all its free models).
+- A model that is overloaded (5xx), times out or answers nothing is skipped for 60 s, so the next paper doesn't
+  wait on it again.
+- `GEMINI_MODEL` / `GROQ_MODEL` take a comma-separated list (e.g. `gemini-3.5-flash,gemini-3.5-flash-lite`).
+- The notes step writes its 2 papers per call in parallel.
+- Usage is now logged under the configured model ID (the one limits are counted by), not the served version.

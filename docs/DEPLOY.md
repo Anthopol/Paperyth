@@ -9,76 +9,76 @@ Keep a private note open while you work: you'll collect keys in one place, then 
 
 ## 1. Secrets
 
-- [ ] Generate `KEEPALIVE_SECRET`:
+- [x] Generate `KEEPALIVE_SECRET`:
       `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`
-- [ ] Generate `CODE_SECRET` with the same command. Never change it after admins have made recovery codes.
+- [x] Generate `CODE_SECRET` with the same command. Never change it after admins have made recovery codes.
 
 ## 2. Supabase
 
-- [ ] Create a free project at https://supabase.com. Pick the region nearest your users and save the database password.
-- [ ] Project Settings → Data API (or the Connect button): copy the Project URL (`https://<ref>.supabase.co`) into `NEXT_PUBLIC_SUPABASE_URL`.
-- [ ] Project Settings → API Keys: copy the **Publishable key** (`sb_publishable_…`) into `NEXT_PUBLIC_SUPABASE_ANON_KEY`.
-- [ ] Same page, **Secret keys** section: reveal (or create) a secret key (`sb_secret_…`) and copy it into `SUPABASE_SERVICE_ROLE_KEY`. Server only: never put it in a `NEXT_PUBLIC_` variable.
+- [x] Create a free project at https://supabase.com. Pick the region nearest your users and save the database password.
+- [x] Project Settings → Data API (or the Connect button): copy the Project URL (`https://<ref>.supabase.co`) into `NEXT_PUBLIC_SUPABASE_URL`.
+- [x] Project Settings → API Keys: copy the **Publishable key** (`sb_publishable_…`) into `NEXT_PUBLIC_SUPABASE_ANON_KEY`.
+- [x] Same page, **Secret keys** section: reveal (or create) a secret key (`sb_secret_…`) and copy it into `SUPABASE_SERVICE_ROLE_KEY`. Server only: never put it in a `NEXT_PUBLIC_` variable.
       Older projects can instead use the **Legacy API Keys** tab: `anon` → `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `service_role` → `SUPABASE_SERVICE_ROLE_KEY`. Don't mix new and legacy keys.
-- [ ] SQL Editor: paste all of `supabase/migrations/0001_init.sql` and run it.
+- [x] SQL Editor: paste all of `supabase/migrations/0001_init.sql` and run it.
       If `create extension` fails, enable **vector** under Database → Extensions and run it again.
-- [ ] Table Editor lists `profiles`, `collections`, `syntheses`, `papers` and the other tables.
-- [ ] Storage has an `audio` bucket that is **not** public.
-- [ ] SQL Editor: `select tablename from pg_tables where schemaname='public' and not rowsecurity;` returns **0 rows**.
-- [ ] Auth → URL Configuration → Redirect URLs: add `http://localhost:3000/auth/callback`.
-- [ ] Auth → Providers → Email is enabled (this gives magic-link sign-in).
-- [ ] Auth → Multi-Factor: enable **TOTP** (enroll and verify).
-- [ ] Auth → Multi-Factor: enable **WebAuthn / passkeys**, if your dashboard offers it.
-- [ ] Passkey sign-in (beta), if offered:
-  - [ ] Set the relying party ID to `localhost` for now.
-  - [ ] Add `http://localhost:3000` as an allowed origin.
+- [x] Table Editor lists `profiles`, `collections`, `syntheses`, `papers` and the other tables.
+- [x] Storage has an `audio` bucket that is **not** public.
+- [x] SQL Editor: `select tablename from pg_tables where schemaname='public' and not rowsecurity;` returns **0 rows**.
+- [x] Auth → URL Configuration → Redirect URLs: add `http://localhost:3000/auth/callback`.
+- [x] Auth → Providers → Email is enabled (this gives magic-link sign-in).
+- [x] Auth → Multi-Factor: enable **TOTP** (enroll and verify).
+- [x] Auth → Multi-Factor: enable **WebAuthn / passkeys**, if your dashboard offers it.
+- [x] Passkey sign-in (beta), if offered:
+  - [x] Set the relying party ID to `localhost` for now.
+  - [x] Add `http://localhost:3000` as an allowed origin.
 
 ## 3. Google sign-in
 
-- [ ] https://console.cloud.google.com: create a project called "Paperyth".
-- [ ] OAuth consent screen:
-  - [ ] User type External, app name "Paperyth", support email filled in.
-  - [ ] Default scopes only (`openid`, `email`, `profile`).
-- [ ] Publish the consent screen ("In production") so anyone can sign in.
-- [ ] Credentials → Create OAuth client ID → Web application.
-- [ ] Authorized JavaScript origins: `http://localhost:3000`.
-- [ ] Authorized redirect URI: `https://<project-ref>.supabase.co/auth/v1/callback`, copied exactly from Supabase's Google provider page.
-- [ ] Paste the Client ID and Client Secret into **Supabase** → Auth → Providers → Google, then enable it. These are not app env vars.
+- [x] https://console.cloud.google.com: create a project called "Paperyth".
+- [x] OAuth consent screen:
+  - [x] User type External, app name "Paperyth", support email filled in.
+  - [x] Default scopes only (`openid`, `email`, `profile`).
+- [x] Publish the consent screen ("In production") so anyone can sign in.
+- [x] Credentials → Create OAuth client ID → Web application.
+- [x] Authorized JavaScript origins: `http://localhost:3000`.
+- [x] Authorized redirect URI: `https://<project-ref>.supabase.co/auth/v1/callback`, copied exactly from Supabase's Google provider page.
+- [x] Paste the Client ID and Client Secret into **Supabase** → Auth → Providers → Google, then enable it. These are not app env vars.
 
 ## 4. Email (Gmail)
 
-- [ ] Create a dedicated Gmail account for the app.
-- [ ] Turn on 2-Step Verification for it.
-- [ ] Create an App Password at https://myaccount.google.com/apppasswords and copy the 16 characters without spaces.
-- [ ] Put the address in `SMTP_USER` and the App Password in `SMTP_PASS`.
-- [ ] Supabase → Auth → SMTP Settings: enable custom SMTP.
-  - [ ] Host `smtp.gmail.com`, port `465`.
-  - [ ] Username and password: the Gmail address and the App Password.
-  - [ ] Sender email: the Gmail address. Sender name: `Paperyth`.
-- [ ] Supabase → Auth → Rate Limits: raise emails per hour (for example to 30).
+- [x] Create a dedicated Gmail account for the app.
+- [x] Turn on 2-Step Verification for it.
+- [x] Create an App Password at https://myaccount.google.com/apppasswords and copy the 16 characters without spaces.
+- [x] Put the address in `SMTP_USER` and the App Password in `SMTP_PASS`.
+- [x] Supabase → Auth → SMTP Settings: enable custom SMTP.
+  - [x] Host `smtp.gmail.com`, port `465`.
+  - [x] Username and password: the Gmail address and the App Password.
+  - [x] Sender email: the Gmail address. Sender name: `Paperyth`.
+- [x] Supabase → Auth → Rate Limits: raise emails per hour (for example to 30).
 
 ## 5. Paper sources and AI keys
 
-- [ ] `OPENALEX_API_KEY`: from your account settings at https://openalex.org.
-- [ ] `CORE_API_KEY`: register at https://core.ac.uk/services/api (the key comes by email).
-- [ ] `GROQ_API_KEY` from https://console.groq.com.
-- [ ] `GROQ_MODEL`: copy the ID of a current large chat model from the Groq Models page.
-- [ ] `GROQ_WHISPER_MODEL`: check that `whisper-large-v3-turbo` is still listed.
-- [ ] `GEMINI_API_KEY` from https://aistudio.google.com.
-- [ ] `GEMINI_MODEL`: the ID of a current free-tier Flash model.
-- [ ] `OPENROUTER_API_KEY` from https://openrouter.ai.
-- [ ] `OPENROUTER_MODELS`: comma-separated IDs that end in `:free`, best first.
-- [ ] Leave `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `PAYSTACK_SECRET_KEY` and `NEXT_PUBLIC_PAYSTACK_PUBLIC_KEY` empty for now.
+- [x] `OPENALEX_API_KEY`: from your account settings at https://openalex.org.
+- [x] `CORE_API_KEY`: register at https://core.ac.uk/services/api (the key comes by email).
+- [x] `GROQ_API_KEY` from https://console.groq.com.
+- [x] `GROQ_MODEL`: copy the ID of a current large chat model from the Groq Models page.
+- [x] `GROQ_WHISPER_MODEL`: check that `whisper-large-v3-turbo` is still listed.
+- [x] `GEMINI_API_KEY` from https://aistudio.google.com.
+- [x] `GEMINI_MODEL`: the ID of a current free-tier Flash model.
+- [x] `OPENROUTER_API_KEY` from https://openrouter.ai.
+- [x] `OPENROUTER_MODELS`: comma-separated IDs that end in `:free`, best first.
+- [x] Leave `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `PAYSTACK_SECRET_KEY` and `NEXT_PUBLIC_PAYSTACK_PUBLIC_KEY` empty for now.
 
 ## 6. Local run
 
-- [ ] Copy `.env.example` to `.env.local` and fill in every value from sections 1–5.
-- [ ] Also set:
-  - [ ] `NEXT_PUBLIC_APP_URL=http://localhost:3000`
-  - [ ] `ADMIN_BOOTSTRAP_EMAIL=` your own email
-- [ ] `npm ci`, then `npm run dev`, then open http://localhost:3000.
-- [ ] Sign in with your `ADMIN_BOOTSTRAP_EMAIL` (magic link arrives, Google works).
-- [ ] Open `/admin` and finish the setup wizard:
+- [x] Copy `.env.example` to `.env.local` and fill in every value from sections 1–5.
+- [x] Also set:
+  - [x] `NEXT_PUBLIC_APP_URL=http://localhost:3000`
+  - [x] `ADMIN_BOOTSTRAP_EMAIL=` your own email
+- [x] `npm ci`, then `npm run dev`, then open http://localhost:3000.
+- [x] Sign in with your `ADMIN_BOOTSTRAP_EMAIL` (magic link arrives, Google works).
+- [x] Open `/admin` and finish the setup wizard:
   - [ ] Add a passkey.
   - [ ] Add an authenticator app.
   - [ ] Create recovery codes, then download them and store them offline.

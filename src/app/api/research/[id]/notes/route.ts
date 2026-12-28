@@ -11,7 +11,7 @@ const PER_CALL = 2;
 
 type Row = { alias: string; paper_id: string | null; document_id: string | null };
 
-/** Batch runner: writes notes for up to 2 kept papers per call (cache hits are free). */
+/** Batch runner: writes notes for up to 2 kept papers per call, in parallel (cached notes are skipped). */
 export const POST = withUser<{ id: string }>(async ({ supabase, user, params }) => {
   const id = parseParams(params.id, uuid);
   const col = await loadCollection(supabase, id);
@@ -31,14 +31,14 @@ export const POST = withUser<{ id: string }>(async ({ supabase, user, params }) 
     const haveDoc = new Set(((dn.data ?? []) as { document_id: string }[]).map((r) => r.document_id));
     const todo = rows.filter((r) => (r.paper_id ? !havePaper.has(r.paper_id) : !haveDoc.has(r.document_id!)));
 
-    let processed = 0;
-    let aiCalls = 0;
-    for (const r of todo) {
-      if (aiCalls >= PER_CALL) break;
-      const out = r.paper_id ? await ensurePaperNote(r.paper_id, user.id) : await ensureDocumentNote(supabase, r.document_id!, user.id);
-      processed++;
-      if (!out.cached) aiCalls++;
-    }
+    // The papers of one call are read at the same time (each note is saved as soon as it's written).
+    const batch = todo.slice(0, PER_CALL);
+    const settled = await Promise.allSettled(
+      batch.map((r) => (r.paper_id ? ensurePaperNote(r.paper_id, user.id) : ensureDocumentNote(supabase, r.document_id!, user.id))),
+    );
+    const failed = settled.find((x): x is PromiseRejectedResult => x.status === "rejected");
+    if (failed) throw failed.reason; // notes already written are kept; the step pauses or retries
+    const processed = batch.length;
     const remaining = todo.length - processed;
     const total = rows.length;
     const done = total - remaining;

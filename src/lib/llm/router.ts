@@ -43,7 +43,8 @@ export type UsageEntry = {
 export type RouterDeps = {
   loadConfigs(): Promise<ProviderConfig[]>;
   adapterFor(cfg: ProviderConfig): LLMProvider | null;
-  stats(provider: string): Promise<UsageStats>;
+  /** Usage of one model, or of the whole provider when model is undefined. */
+  stats(provider: string, model?: string): Promise<UsageStats>;
   log(entry: UsageEntry): Promise<void>;
   now?: () => Date;
 };
@@ -70,6 +71,10 @@ export type CallResult<T> =
 const cooldowns = new Map<string, number>();
 /** How long a provider that refuses access (401/403: bad key, blocked network) is skipped. */
 export const ACCESS_DENIED_COOLDOWN_MS = 15 * 60_000;
+/** How long a model that was overloaded (5xx), timed out or answered nothing is skipped. */
+export const BUSY_COOLDOWN_MS = 60_000;
+/** Providers whose free limits are per account, not per model. */
+const ACCOUNT_WIDE_LIMITS = new Set(["openrouter"]);
 
 export function resetCooldowns() {
   cooldowns.clear();
@@ -153,7 +158,7 @@ export function createRouter(deps: RouterDeps) {
         continue;
       }
 
-      const s = await deps.stats(cfg.provider);
+      const s = await deps.stats(cfg.provider, ACCOUNT_WIDE_LIMITS.has(cfg.provider) ? undefined : cfg.model);
       if (cfg.rpd != null && s.dayRequests >= cfg.rpd) {
         errors.push(`${key}: daily limit`);
         noteRetry(startOfNextUtcDay(now()).getTime());
@@ -183,7 +188,7 @@ export function createRouter(deps: RouterDeps) {
           await deps.log({
             userId: opts.userId ?? null,
             provider: cfg.provider,
-            model: r.model,
+            model: cfg.model, // the configured ID (limits are counted by it), not the served version
             task: opts.task,
             tokensIn: r.tokensIn,
             tokensOut: r.tokensOut,
@@ -232,7 +237,10 @@ export function createRouter(deps: RouterDeps) {
             // Key rejected or network blocked: every model of this provider will fail the same way.
             cooldowns.set(`${cfg.provider}:*`, now().getTime() + ACCESS_DENIED_COOLDOWN_MS);
           } else if (err.retryable) {
-            noteRetry(now().getTime() + 30_000);
+            // Overloaded, timed out or empty: skip this model for a minute so the next papers don't wait on it again.
+            const until = now().getTime() + BUSY_COOLDOWN_MS;
+            cooldowns.set(key, until);
+            noteRetry(until);
           }
           break; // next provider
         }

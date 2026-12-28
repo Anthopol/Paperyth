@@ -610,3 +610,17 @@ How to check (Paystack **test** keys only):
 - **Migrations run themselves:** `.github/workflows/migrations.yml` applies new files in `supabase/migrations/` on
   push to main (Supabase CLI, `db push`), after marking the hand-run `0001` as applied. Needs the
   `SUPABASE_DB_URL` secret (Session pooler URI), see `docs/DEPLOY.md` §9.
+
+### 2026-12-28 — Read aloud plays to the end without stopping
+
+- Speech is now generated in the background, in order, all the way to the end while you listen (it used to stay
+  only 3–6 sentences ahead), and kept for the session as 16-bit audio (~48 KB a second, capped at an hour ahead),
+  so going back or replaying is instant.
+- It measures how fast this device makes speech. If that's at least as fast as playback (with a 15% margin), it
+  plays at once. If not, it waits once — "buffering so it won't stop · starts in about 40 s" — just long enough
+  to then play to the end without pausing (`src/lib/audio/buffering.ts`). "play now anyway" skips the wait. If
+  playback does catch up (e.g. after jumping ahead), it re-buffers the same way instead of stop-start.
+- Podcast: the next two chapter scripts are requested while the current one is voiced, hiding AI/network delays.
+- Generation starts only after the voice model has loaded, so download time doesn't skew the speed measurement.
+- Tests: `tests/read-aloud-buffering.test.ts` (the wait formula, and the engine with a fake engine slower than
+  playback: one wait, zero stalls).

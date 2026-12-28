@@ -8,12 +8,23 @@ export function floatTo16(samples: Float32Array): Int16Array {
   return out;
 }
 
+export function int16ToFloat(pcm: Int16Array): Float32Array {
+  const out = new Float32Array(pcm.length);
+  for (let i = 0; i < pcm.length; i++) out[i] = pcm[i] / (pcm[i] < 0 ? 0x8000 : 0x7fff);
+  return out;
+}
+
 /** Mono 16-bit WAV for playing a chunk in an <audio> element (pitch-preserving speed). */
 export function wavBlob(samples: Float32Array, sampleRate: number): Blob {
-  const pcm = floatTo16(samples);
+  return wavFrom16(floatTo16(samples), sampleRate);
+}
+
+/** Same, from 16-bit samples (how the player keeps audio: half the memory of floats). */
+export function wavFrom16(pcm: Int16Array, sampleRate: number): Blob {
   const buf = new ArrayBuffer(44 + pcm.length * 2);
   const v = new DataView(buf);
-  const str = (o: number, s: string) => [...s].forEach((c, i) => v.setUint8(o + i, c.charCodeAt(0)));
+  const str = (o: number, s: string) =>
+    [...s].forEach((c, i) => v.setUint8(o + i, c.charCodeAt(0)));
   str(0, "RIFF");
   v.setUint32(4, 36 + pcm.length * 2, true);
   str(8, "WAVE");

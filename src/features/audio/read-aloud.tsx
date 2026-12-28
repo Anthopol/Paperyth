@@ -2,7 +2,19 @@
 
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
-import { Download, Headphones, ListMusic, Loader2, Lock, Pause, Play, Redo2, Undo2, UploadCloud, X } from "lucide-react";
+import {
+  Download,
+  Headphones,
+  ListMusic,
+  Loader2,
+  Lock,
+  Pause,
+  Play,
+  Redo2,
+  Undo2,
+  UploadCloud,
+  X,
+} from "lucide-react";
 import { useEntitlements } from "@/lib/browser/use-entitlements";
 import { NOT_ON_PLAN } from "@/lib/plan-access";
 import { toast } from "sonner";
@@ -11,10 +23,17 @@ import { createClient } from "@/lib/supabase/client";
 import { toItems, type Chapter, type Segment } from "@/lib/audio/narration";
 import { VOICES } from "@/lib/tts/kokoro-browser";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { NativeSelect } from "@/components/native-select";
 import { cn } from "@/lib/utils";
+import { fmtWait } from "@/lib/audio/buffering";
 import { PlayerEngine, type PlayerState } from "./player-engine";
 import { SavedRecordings } from "./saved-recordings";
 
@@ -35,36 +54,70 @@ const fmt = (s: number) => {
 function quotaMessage(e: unknown) {
   if (e instanceof ApiError && e.status === 429) {
     const at = e.retryAfter;
-    return e.code === "quota_exhausted" ? `The free AI models are busy${at ? ` — resumes at ${hhmm(at)}` : ""}.` : e.message;
+    return e.code === "quota_exhausted"
+      ? `The free AI models are busy${at ? ` — resumes at ${hhmm(at)}` : ""}.`
+      : e.message;
   }
   return (e as Error).message;
 }
 
 /** Fetches the script and feeds it to the engine (podcast: chapter by chapter). */
-async function feed(engine: PlayerEngine, ownerType: OwnerType, ownerId: string, mode: Mode, onHeadings: (h: string[]) => void, onStart: () => void) {
+async function feed(
+  engine: PlayerEngine,
+  ownerType: OwnerType,
+  ownerId: string,
+  mode: Mode,
+  onHeadings: (h: string[]) => void,
+  onStart: () => void,
+) {
   if (mode === "narrator") {
-    const r = await api<{ chapters: Chapter[]; version: string }>("/api/audio/script", { body: { ownerType, ownerId, mode } });
+    const r = await api<{ chapters: Chapter[]; version: string }>("/api/audio/script", {
+      body: { ownerType, ownerId, mode },
+    });
     onHeadings(r.chapters.map((c) => c.heading));
     engine.setVersion(r.version);
     engine.append(toItems(r.chapters), true);
     onStart();
     return;
   }
-  const head = await api<{ headings: string[]; chapters: (Segment[] | null)[]; version: string }>("/api/audio/script", { body: { ownerType, ownerId, mode } });
+  const head = await api<{ headings: string[]; chapters: (Segment[] | null)[]; version: string }>(
+    "/api/audio/script",
+    { body: { ownerType, ownerId, mode } },
+  );
   onHeadings(head.headings);
   engine.setVersion(head.version);
+  engine.setChapterCount(head.headings.length);
   let started = false;
-  for (let i = 0; i < head.headings.length; i++) {
-    let lines = head.chapters[i];
-    if (!lines) {
-      try {
-        lines = (await api<{ lines: Segment[] }>("/api/audio/script", { body: { ownerType, ownerId, mode, chapter: i } })).lines;
-      } catch (e) {
-        toast.error(`${quotaMessage(e)} The podcast stops after chapter ${i}.`);
-        break;
-      }
+  // Chapter scripts are written by the AI one request each: ask for the next two
+  // while the current one is being voiced, so a slow network or model is hidden.
+  const PREFETCH = 2;
+  const fetches = new Map<number, Promise<Segment[]>>();
+  const fetchChapter = (i: number) => {
+    if (i >= head.headings.length) return;
+    if (!fetches.has(i)) {
+      const cached = head.chapters[i];
+      const p = cached
+        ? Promise.resolve(cached)
+        : api<{ lines: Segment[] }>("/api/audio/script", {
+            body: { ownerType, ownerId, mode, chapter: i },
+          }).then((r) => r.lines);
+      p.catch(() => undefined); // handled when awaited
+      fetches.set(i, p);
     }
-    const items = toItems([{ heading: head.headings[i], segments: lines }]).map((it) => ({ ...it, chapter: i }));
+  };
+  for (let i = 0; i < head.headings.length; i++) {
+    for (let k = i; k <= i + PREFETCH; k++) fetchChapter(k);
+    let lines: Segment[];
+    try {
+      lines = await fetches.get(i)!;
+    } catch (e) {
+      toast.error(`${quotaMessage(e)} The podcast stops after chapter ${i}.`);
+      break;
+    }
+    const items = toItems([{ heading: head.headings[i], segments: lines }]).map((it) => ({
+      ...it,
+      chapter: i,
+    }));
     engine.append(items, i === head.headings.length - 1);
     if (!started) {
       started = true;
@@ -74,7 +127,21 @@ async function feed(engine: PlayerEngine, ownerType: OwnerType, ownerId: string,
   engine.finishScript();
 }
 
-function MiniPlayer({ session, title, onClose, ownerType, ownerId, onSaved }: { session: Session; title: string; onClose: () => void; ownerType: OwnerType; ownerId: string; onSaved: () => void }) {
+function MiniPlayer({
+  session,
+  title,
+  onClose,
+  ownerType,
+  ownerId,
+  onSaved,
+}: {
+  session: Session;
+  title: string;
+  onClose: () => void;
+  ownerType: OwnerType;
+  ownerId: string;
+  onSaved: () => void;
+}) {
   const { engine, headings } = session;
   const s: PlayerState = useSyncExternalStore(engine.subscribe, engine.getState, engine.getState);
   const [busy, setBusy] = useState<string | null>(null);
@@ -91,22 +158,39 @@ function MiniPlayer({ session, title, onClose, ownerType, ownerId, onSaved }: { 
         const pct = t ? Math.floor((d / t) * 100) : 0;
         const rate = (d - d0) / Math.max(1, (Date.now() - t0) / 1000);
         const left = rate > 0 && d - d0 >= 3 ? (t - d) / rate : null;
-        setBusy(`Preparing your MP3 · ${pct}%${left !== null ? ` · about ${left < 90 ? `${Math.max(5, Math.round(left / 5) * 5)} s` : `${Math.round(left / 60)} min`} left` : ""}`);
+        setBusy(
+          `Preparing your MP3 · ${pct}%${left !== null ? ` · about ${left < 90 ? `${Math.max(5, Math.round(left / 5) * 5)} s` : `${Math.round(left / 60)} min`} left` : ""}`,
+        );
       });
       setBusy("Finishing the file…");
       const blob = new Blob([out.bytes.slice().buffer as ArrayBuffer], { type: "audio/mpeg" });
       if (kind === "download") {
         const a = document.createElement("a");
         a.href = URL.createObjectURL(blob);
-        a.download = `${title.slice(0, 80).replace(/[^\w\- ]+/g, "").trim() || "paperyth"} (${session.mode}).mp3`;
+        a.download = `${
+          title
+            .slice(0, 80)
+            .replace(/[^\w\- ]+/g, "")
+            .trim() || "paperyth"
+        } (${session.mode}).mp3`;
         a.click();
         setTimeout(() => URL.revokeObjectURL(a.href), 10_000);
       } else {
         setBusy("Uploading…");
         const r = await api<{ asset: { id: string }; uploadPath: string }>("/api/audio", {
-          body: { ownerType, ownerId, mode: session.mode, voice: session.voice, size_bytes: blob.size, duration_s: Math.round(out.duration), chapters: headings.map((h, i) => ({ heading: h, start: out.starts[i] ?? 0 })) },
+          body: {
+            ownerType,
+            ownerId,
+            mode: session.mode,
+            voice: session.voice,
+            size_bytes: blob.size,
+            duration_s: Math.round(out.duration),
+            chapters: headings.map((h, i) => ({ heading: h, start: out.starts[i] ?? 0 })),
+          },
         });
-        const { error } = await createClient().storage.from("audio").upload(r.uploadPath, blob, { contentType: "audio/mpeg", upsert: true });
+        const { error } = await createClient()
+          .storage.from("audio")
+          .upload(r.uploadPath, blob, { contentType: "audio/mpeg", upsert: true });
         if (error) {
           await api(`/api/audio/${r.asset.id}`, { method: "DELETE" }).catch(() => undefined);
           throw new Error(`Upload failed: ${error.message}`);
@@ -124,16 +208,37 @@ function MiniPlayer({ session, title, onClose, ownerType, ownerId, onSaved }: { 
   const playing = s.status === "playing";
   const waiting = s.status === "loading" || s.status === "buffering";
   return (
-    <div role="region" aria-label="Audio player" className="fixed inset-x-0 bottom-14 z-40 border-t bg-background/95 md:bottom-0 shadow-[0_-4px_16px_rgba(0,0,0,0.08)] backdrop-blur supports-[backdrop-filter]:bg-background/80">
+    <div
+      role="region"
+      aria-label="Audio player"
+      className="bg-background/95 supports-[backdrop-filter]:bg-background/80 fixed inset-x-0 bottom-14 z-40 border-t shadow-[0_-4px_16px_rgba(0,0,0,0.08)] backdrop-blur md:bottom-0"
+    >
       <div className="mx-auto flex max-w-5xl flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2 md:px-6">
         <div className="flex items-center gap-1">
-          <Button size="icon-sm" variant="ghost" aria-label="Back 15 seconds" onClick={() => engine.seek(-15)} disabled={!s.ready}>
+          <Button
+            size="icon-sm"
+            variant="ghost"
+            aria-label="Back 15 seconds"
+            onClick={() => engine.seek(-15)}
+            disabled={!s.ready}
+          >
             <Undo2 />
           </Button>
-          <Button size="icon" aria-label={playing ? "Pause" : "Play"} onClick={() => engine.toggle()} disabled={s.status === "error"}>
+          <Button
+            size="icon"
+            aria-label={playing ? "Pause" : "Play"}
+            onClick={() => engine.toggle()}
+            disabled={s.status === "error"}
+          >
             {waiting ? <Loader2 className="animate-spin" /> : playing ? <Pause /> : <Play />}
           </Button>
-          <Button size="icon-sm" variant="ghost" aria-label="Forward 15 seconds" onClick={() => engine.seek(15)} disabled={!s.ready}>
+          <Button
+            size="icon-sm"
+            variant="ghost"
+            aria-label="Forward 15 seconds"
+            onClick={() => engine.seek(15)}
+            disabled={!s.ready}
+          >
             <Redo2 />
           </Button>
         </div>
@@ -145,17 +250,38 @@ function MiniPlayer({ session, title, onClose, ownerType, ownerId, onSaved }: { 
                 ? `getting the voice ready (first time only) · ${Math.round(s.modelMb.loaded)} of ${Math.round(s.modelMb.total)} MB`
                 : "starting the voice…"
               : s.status === "buffering"
-                ? "generating speech…"
+                ? s.startsIn === null
+                  ? s.canPlayNow
+                    ? "measuring this device's speed…"
+                    : "generating speech…"
+                  : `buffering so it won't stop · starts in ${fmtWait(s.startsIn)}`
                 : s.status === "error"
                   ? s.error
                   : `${session.mode === "podcast" ? "podcast" : "narrator"} · ch ${s.chapter + 1}/${headings.length} · ${fmt(s.position)} / ${fmt(s.known)}${s.scriptDone && s.ready >= s.items ? "" : "+"}${s.device ? ` · ${s.device}` : ""}`}
           </p>
-          <div className="mt-1 h-0.5 w-full overflow-hidden rounded bg-muted" aria-hidden>
-            <div className="h-full bg-cite transition-[width]" style={{ width: `${s.known ? Math.min(100, (s.position / s.known) * 100) : 0}%` }} />
+          {s.status === "buffering" && s.canPlayNow && s.startsIn !== null && (
+            <button
+              type="button"
+              className="meta hover:text-foreground underline underline-offset-2"
+              onClick={() => engine.playNow()}
+            >
+              play now anyway (may pause)
+            </button>
+          )}
+          <div className="bg-muted mt-1 h-0.5 w-full overflow-hidden rounded" aria-hidden>
+            <div
+              className="bg-cite h-full transition-[width]"
+              style={{ width: `${s.known ? Math.min(100, (s.position / s.known) * 100) : 0}%` }}
+            />
           </div>
         </div>
         <div className="flex items-center gap-1">
-          <NativeSelect aria-label="Speed" className="h-7 w-20 font-mono text-xs" value={s.speed} onChange={(e) => engine.setSpeed(Number(e.target.value))}>
+          <NativeSelect
+            aria-label="Speed"
+            className="h-7 w-20 font-mono text-xs"
+            value={s.speed}
+            onChange={(e) => engine.setSpeed(Number(e.target.value))}
+          >
             {SPEEDS.map((v) => (
               <option key={v} value={v}>
                 {v}×
@@ -163,20 +289,37 @@ function MiniPlayer({ session, title, onClose, ownerType, ownerId, onSaved }: { 
             ))}
           </NativeSelect>
           <Popover>
-            <PopoverTrigger render={<Button size="icon-sm" variant="ghost" aria-label="Chapters" />}>
+            <PopoverTrigger
+              render={<Button size="icon-sm" variant="ghost" aria-label="Chapters" />}
+            >
               <ListMusic />
             </PopoverTrigger>
             <PopoverContent align="end" className="max-h-80 w-72 overflow-y-auto p-1">
               <p className="kicker px-2 py-1">Chapters</p>
               {headings.map((h, i) => (
-                <button key={i} type="button" className={cn("block w-full truncate rounded px-2 py-1.5 text-left font-serif text-sm hover:bg-muted", i === s.chapter && "text-cite")} onClick={() => engine.jumpChapter(i)}>
+                <button
+                  key={i}
+                  type="button"
+                  className={cn(
+                    "hover:bg-muted block w-full truncate rounded px-2 py-1.5 text-left font-serif text-sm",
+                    i === s.chapter && "text-cite",
+                  )}
+                  onClick={() => engine.jumpChapter(i)}
+                >
                   <span className="meta mr-2">{String(i + 1).padStart(2, "0")}</span>
                   {h}
                 </button>
               ))}
             </PopoverContent>
           </Popover>
-          <Button size="icon-sm" variant="ghost" aria-label="Download MP3" title="Download MP3" disabled={!!busy || s.status === "loading"} onClick={() => render("download")}>
+          <Button
+            size="icon-sm"
+            variant="ghost"
+            aria-label="Download MP3"
+            title="Download MP3"
+            disabled={!!busy || s.status === "loading"}
+            onClick={() => render("download")}
+          >
             <Download />
           </Button>
           <Button
@@ -200,7 +343,15 @@ function MiniPlayer({ session, title, onClose, ownerType, ownerId, onSaved }: { 
 }
 
 /** Read Aloud: pick a mode each time, then listen. Speech is generated on this device. */
-export function ReadAloud({ ownerType, ownerId, title }: { ownerType: OwnerType; ownerId: string; title: string }) {
+export function ReadAloud({
+  ownerType,
+  ownerId,
+  title,
+}: {
+  ownerType: OwnerType;
+  ownerId: string;
+  title: string;
+}) {
   const [open, setOpen] = useState(false);
   const [mode, setMode] = useState<Mode>("narrator");
   const ent = useEntitlements();
@@ -229,8 +380,17 @@ export function ReadAloud({ ownerType, ownerId, title }: { ownerType: OwnerType;
   function begin() {
     close();
     const voices = { A: voiceA, B: mode === "podcast" ? voiceB : voiceA };
-    const engine = new PlayerEngine({ voices, chapterCount: 0, storageKey: `paperyth:listen:${ownerId}:${mode}` });
-    const s: Session = { engine, mode, headings: [], voice: mode === "podcast" ? `${voiceA}+${voiceB}` : voiceA };
+    const engine = new PlayerEngine({
+      voices,
+      chapterCount: 0,
+      storageKey: `paperyth:listen:${ownerId}:${mode}`,
+    });
+    const s: Session = {
+      engine,
+      mode,
+      headings: [],
+      voice: mode === "podcast" ? `${voiceA}+${voiceB}` : voiceA,
+    };
     sessionRef.current = s;
     setSession(s);
     setOpen(false);
@@ -260,7 +420,11 @@ export function ReadAloud({ ownerType, ownerId, title }: { ownerType: OwnerType;
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
             <DialogTitle>Listen</DialogTitle>
-            <DialogDescription>Speech is generated on this device. The first time, the voice downloads once (about 90 MB; a faster 320 MB version on computers with a strong graphics card and fast internet). After that it starts in seconds.</DialogDescription>
+            <DialogDescription>
+              Speech is generated on this device. The first time, the voice downloads once (about 90
+              MB; a faster 320 MB version on computers with a strong graphics card and fast
+              internet). After that it starts in seconds.
+            </DialogDescription>
           </DialogHeader>
           <fieldset className="grid grid-cols-2 gap-2">
             <legend className="sr-only">Mode</legend>
@@ -276,17 +440,27 @@ export function ReadAloud({ ownerType, ownerId, title }: { ownerType: OwnerType;
                   key={m}
                   title={locked ? NOT_ON_PLAN : undefined}
                   className={cn(
-                    "rounded-md border p-3 text-sm has-[:checked]:border-cite has-[:checked]:bg-cite/5",
-                    "has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring",
+                    "has-[:checked]:border-cite has-[:checked]:bg-cite/5 rounded-md border p-3 text-sm",
+                    "has-[:focus-visible]:ring-ring has-[:focus-visible]:ring-2",
                     locked ? "cursor-not-allowed opacity-50" : "cursor-pointer",
                   )}
                 >
-                  <input type="radio" name="mode" value={m} checked={mode === m} disabled={locked} onChange={() => setMode(m)} className="sr-only" />
+                  <input
+                    type="radio"
+                    name="mode"
+                    value={m}
+                    checked={mode === m}
+                    disabled={locked}
+                    onChange={() => setMode(m)}
+                    className="sr-only"
+                  />
                   <span className="flex items-center gap-1.5 font-medium">
                     {label}
                     {locked && <Lock className="size-3" aria-hidden />}
                   </span>
-                  <span className="mt-1 block text-xs text-muted-foreground">{locked ? NOT_ON_PLAN : desc}</span>
+                  <span className="text-muted-foreground mt-1 block text-xs">
+                    {locked ? NOT_ON_PLAN : desc}
+                  </span>
                 </label>
               );
             })}
@@ -323,7 +497,17 @@ export function ReadAloud({ ownerType, ownerId, title }: { ownerType: OwnerType;
       </Dialog>
       {session &&
         typeof document !== "undefined" &&
-        createPortal(<MiniPlayer session={session} title={title} ownerType={ownerType} ownerId={ownerId} onClose={close} onSaved={() => setSavedKey((k) => k + 1)} />, document.body)}
+        createPortal(
+          <MiniPlayer
+            session={session}
+            title={title}
+            ownerType={ownerType}
+            ownerId={ownerId}
+            onClose={close}
+            onSaved={() => setSavedKey((k) => k + 1)}
+          />,
+          document.body,
+        )}
     </>
   );
 }

@@ -212,3 +212,51 @@ describe("adapters", () => {
     expect(r.text).toBe("{}");
   });
 });
+
+describe("free-model resilience", () => {
+  it("retries a thinking model that spent its budget reasoning, skipping patches it rejects", async () => {
+    const bodies: Record<string, unknown>[] = [];
+    mockFetch(async (_url, init) => {
+      const body = JSON.parse(String(init?.body)) as Record<string, unknown>;
+      bodies.push(body);
+      if (bodies.length === 1) return jsonResponse({ choices: [{ message: { content: null }, finish_reason: "length" }] });
+      if (bodies.length === 2) return jsonResponse({ error: { message: "Reasoning is mandatory" } }, 400);
+      return jsonResponse({ choices: [{ message: { content: '{"ok":true}' }, finish_reason: "stop" }], usage: { prompt_tokens: 5, completion_tokens: 9 } });
+    });
+    const p = openAICompatible({
+      id: "openrouter",
+      baseUrl: "https://x",
+      apiKey: "k",
+      thinkingRetries: [() => ({ reasoning: { enabled: false } }), (max) => ({ reasoning: { effort: "low" }, max_tokens: max * 4 })],
+    });
+    const r = await p.chat({ model: "m", messages: msgs, maxTokens: 100 });
+    expect(r.text).toBe('{"ok":true}');
+    expect(bodies[1].reasoning).toEqual({ enabled: false });
+    expect(bodies[2]).toMatchObject({ reasoning: { effort: "low" }, max_tokens: 400 });
+  });
+
+  it("an empty reply that did not run out of tokens is not retried", async () => {
+    const f = mockFetch(async () => jsonResponse({ choices: [{ message: { content: "" }, finish_reason: "stop" }] }));
+    const p = openAICompatible({ id: "x", baseUrl: "https://x", apiKey: "k", thinkingRetries: [() => ({})] });
+    await expect(p.chat({ model: "m", messages: msgs })).rejects.toMatchObject({ message: "empty completion", retryable: true });
+    expect(f).toHaveBeenCalledOnce();
+  });
+
+  it("skips a provider for a while after it refuses access (403), without calling it a quota problem", async () => {
+    const denied = () => new ProviderError("HTTP 403: Access denied", 403, false);
+    const configs = [cfg({ provider: "groq", id: "g1" }), cfg({ provider: "groq", id: "g2", model: "groq-other" }), cfg({ provider: "gemini" })];
+    const { router, calls } = harness(configs, { groq: denied, gemini: () => "hello" });
+    const first = await router.callLLM({ task: "note", messages: msgs });
+    expect(first.status).toBe("ok");
+    expect(calls).toEqual(["groq", "gemini"]); // the second Groq model is skipped too
+    const second = await router.callLLM({ task: "note", messages: msgs });
+    expect(second.status).toBe("ok");
+    expect(calls).toEqual(["groq", "gemini", "gemini"]);
+  });
+
+  it("when only a denied provider is left, the result is a failure, not a quota pause", async () => {
+    const { router } = harness([cfg({ provider: "groq" })], { groq: () => new ProviderError("HTTP 403", 403, false) });
+    expect((await router.callLLM({ task: "note", messages: msgs })).status).toBe("failed");
+    expect((await router.callLLM({ task: "note", messages: msgs })).status).toBe("failed");
+  });
+});

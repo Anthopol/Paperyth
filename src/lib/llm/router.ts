@@ -68,6 +68,8 @@ export type CallResult<T> =
 
 /** Per provider cooldowns after a 429 (per server instance). */
 const cooldowns = new Map<string, number>();
+/** How long a provider that refuses access (401/403: bad key, blocked network) is skipped. */
+export const ACCESS_DENIED_COOLDOWN_MS = 15 * 60_000;
 
 export function resetCooldowns() {
   cooldowns.clear();
@@ -138,6 +140,12 @@ export function createRouter(deps: RouterDeps) {
       }
       const key = `${cfg.provider}:${cfg.model}`;
       const t = now().getTime();
+      const denied = cooldowns.get(`${cfg.provider}:*`);
+      if (denied && denied > t) {
+        // Not a quota problem, so it doesn't set the retry time.
+        errors.push(`${cfg.provider}: access denied recently, skipped`);
+        continue;
+      }
       const cool = cooldowns.get(key);
       if (cool && cool > t) {
         errors.push(`${key}: cooling down`);
@@ -220,6 +228,9 @@ export function createRouter(deps: RouterDeps) {
             const until = now().getTime() + (err.retryAfterMs ?? 60_000);
             cooldowns.set(key, until);
             noteRetry(until);
+          } else if (err.status === 401 || err.status === 403) {
+            // Key rejected or network blocked: every model of this provider will fail the same way.
+            cooldowns.set(`${cfg.provider}:*`, now().getTime() + ACCESS_DENIED_COOLDOWN_MS);
           } else if (err.retryable) {
             noteRetry(now().getTime() + 30_000);
           }

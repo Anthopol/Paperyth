@@ -22,7 +22,7 @@ export function GenerateBrief({ paperId }: { paperId: string }) {
             await api(`/api/papers/${paperId}/note`, { body: {} });
             router.refresh();
           } catch (e) {
-            if (e instanceof ApiError && e.code === "quota_exhausted") toast.error(`Free AI quota used up — try again at ${e.retryAfter ? hhmm(e.retryAfter) : "later"}`);
+            if (e instanceof ApiError && e.code === "quota_exhausted") toast.error(`The free AI models are busy — try again at ${e.retryAfter ? hhmm(e.retryAfter) : "later"}`);
             else toast.error((e as Error).message);
           } finally {
             setBusy(false);

@@ -4,10 +4,11 @@ import { Mic, Square } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { useSpeechInput } from "./useSpeechInput";
+import { VoiceMeter } from "./voice-meter";
 
 /** A mic button that appends the transcript via onText. */
 export function MicButton({ onText, label = "Dictate", onAudio }: { onText: (t: string) => void; label?: string; onAudio?: (b: Blob) => void }) {
-  const { listening, start, stop, interim, supported } = useSpeechInput({
+  const { listening, start, stop, interim, supported, stream, transcribing } = useSpeechInput({
     onFinal: onText,
     onAudio,
     onError: (m) => toast.error(m),
@@ -16,6 +17,8 @@ export function MicButton({ onText, label = "Dictate", onAudio }: { onText: (t: 
   return (
     <div className="flex items-center gap-2">
       {listening && interim && <span className="meta max-w-48 truncate italic">{interim}</span>}
+      {listening && <VoiceMeter stream={stream} />}
+      {transcribing && <span className="meta">transcribing…</span>}
       <Button
         type="button"
         size="icon-sm"
@@ -24,7 +27,7 @@ export function MicButton({ onText, label = "Dictate", onAudio }: { onText: (t: 
         aria-pressed={listening}
         onClick={() => (listening ? stop() : start())}
       >
-        {listening ? <Square className="animate-pulse" /> : <Mic />}
+        {listening ? <Square /> : <Mic />}
       </Button>
     </div>
   );

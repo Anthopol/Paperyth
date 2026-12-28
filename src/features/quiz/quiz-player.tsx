@@ -15,7 +15,7 @@ const TYPE_LABEL = { mcq: "multiple choice", short: "short answer", flashcard: "
 function errorText(e: unknown) {
   if (e instanceof ApiError && e.status === 429) {
     const at = e.retryAfter;
-    return e.code === "quota_exhausted" ? `Free AI quota used up — resumes at ${at ? hhmm(at) : "soon"}. You can skip this one.` : e.message;
+    return e.code === "quota_exhausted" ? `The free AI models are busy — resumes at ${at ? hhmm(at) : "soon"}. You can skip this one.` : e.message;
   }
   return (e as Error).message;
 }

@@ -81,3 +81,16 @@ describe("PWA", () => {
     expect(route).toContain(`"Clear-Site-Data", '"cache"'`);
   });
 });
+
+describe("writing progress", () => {
+  it("counts partly-done steps so the bar moves while notes are written", async () => {
+    const { writingPercent } = await import("@/features/research/progress");
+    const step = (name: string, status: string, progress?: { done: number; total: number }) => ({ name, status, progress }) as never;
+    const base = ["plan", "search", "rank", "curate"].map((n) => step(n, "done"));
+    expect(writingPercent([...base, step("notes", "running", { done: 0, total: 18 }), step("outline", "pending"), step("sections", "pending"), step("finalize", "pending")], [])).toBe(0);
+    expect(writingPercent([...base, step("notes", "running", { done: 9, total: 18 }), step("outline", "pending"), step("sections", "pending"), step("finalize", "pending")], [])).toBe(18);
+    const secs = [{ status: "done" }, { status: "done" }, { status: "pending" }, { status: "pending" }];
+    expect(writingPercent([...base, step("notes", "done"), step("outline", "done"), step("sections", "running"), step("finalize", "pending")], secs)).toBe(68);
+    expect(writingPercent([...base, ...["notes", "outline", "sections", "finalize"].map((n) => step(n, "done"))], secs)).toBe(100);
+  });
+});

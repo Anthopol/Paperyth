@@ -19,6 +19,7 @@ export function usePipeline(id: string) {
     ...view,
     refresh: () => engine.refresh(),
     drive: () => engine.drive(),
+    retryNow: () => engine.retryNow(),
     continueDiscovery: () => engine.continueDiscovery(),
   };
 }

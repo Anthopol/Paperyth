@@ -13,6 +13,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
 import { MicButton } from "@/features/voice/mic-button";
+import { BusyLabel } from "@/components/busy-label";
 
 type Level = "beginner" | "professional";
 type Length = "short" | "medium" | "long";
@@ -155,8 +156,14 @@ export function NewResearchForm({ defaultLevel, defaultLength }: { defaultLevel:
         </p>
       )}
 
-      <Button type="submit" size="lg" disabled={busy || topic.trim().length < 3}>
-        {busy ? "Starting…" : "Find papers"} <ArrowRight />
+      <Button type="submit" size="lg" disabled={busy || topic.trim().length < 3} aria-busy={busy}>
+        {busy ? (
+          <BusyLabel words={["Starting", "Reading your idea", "Opening your workspace"]} />
+        ) : (
+          <>
+            Find papers <ArrowRight />
+          </>
+        )}
       </Button>
     </form>
   );

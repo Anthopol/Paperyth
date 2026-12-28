@@ -25,7 +25,7 @@ export async function runStep<T>(
     return r.result;
   } catch (e) {
     if (e instanceof QuotaExhaustedError) {
-      await updateStep(db, collectionId, step, { status: "paused", detail: "Free AI quota used up" }, { paused_until: e.retryAfter.toISOString() });
+      await updateStep(db, collectionId, step, { status: "paused", detail: "AI models busy — retrying automatically" }, { paused_until: e.retryAfter.toISOString() });
       await db.from("collections").update({ status: "paused" }).eq("id", collectionId);
     } else if (e instanceof HttpError && e.status < 500 && e.code !== "ai_failed") {
       await updateStep(db, collectionId, step, { status: "pending", detail: e.message });

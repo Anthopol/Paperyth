@@ -215,3 +215,9 @@
 @media print {
   .no-print { display: none !important; }
 }
+
+/* Idle wave for the voice meter when no mic level is available (e.g. Android). */
+@keyframes voice-idle {
+  0%, 100% { transform: scaleY(0.25); }
+  50% { transform: scaleY(0.8); }
+}

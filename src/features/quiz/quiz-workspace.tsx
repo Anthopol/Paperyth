@@ -59,7 +59,7 @@ export function QuizWorkspace({ collectionId }: { collectionId: string }) {
       setReload((x) => x + 1);
     } catch (e) {
       if (e instanceof ApiError && e.status === 429) {
-        setError(e.code === "quota_exhausted" ? `Free AI quota used up — resumes at ${e.retryAfter ? hhmm(e.retryAfter) : "soon"}.` : e.message);
+        setError(e.code === "quota_exhausted" ? `The free AI models are busy — resumes at ${e.retryAfter ? hhmm(e.retryAfter) : "soon"}.` : e.message);
       } else setError((e as Error).message);
     } finally {
       setWriting(null);

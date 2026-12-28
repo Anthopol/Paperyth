@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { RefreshCw, Trash2, TriangleAlert } from "lucide-react";
@@ -22,6 +23,7 @@ function done(steps: { name: string; status: string }[] | undefined, name: strin
 export function ResearchWorkspace({ id }: { id: string }) {
   const router = useRouter();
   const p = usePipeline(id);
+  const [startingWrite, setStartingWrite] = useState(false);
   const { state } = p;
 
   if (p.loadError) {
@@ -58,12 +60,15 @@ export function ResearchWorkspace({ id }: { id: string }) {
   const planReady = Boolean(c.plan) && done(steps, "plan") && !done(steps, "search");
 
   async function confirmAndWrite() {
+    setStartingWrite(true);
     try {
       await api(`/api/research/${id}/papers`, { body: { action: "confirm" } });
-      await p.refresh();
+      await p.refresh(); // the writing screen takes over from here
       void p.drive();
     } catch (e) {
       toast.error((e as Error).message);
+    } finally {
+      setStartingWrite(false);
     }
   }
 
@@ -89,7 +94,7 @@ export function ResearchWorkspace({ id }: { id: string }) {
         {c.thesis && <p className="font-serif text-muted-foreground italic">Thesis: {c.thesis}</p>}
       </header>
 
-      {p.pause && <PauseBanner pause={p.pause} />}
+      {p.pause && <PauseBanner pause={p.pause} onRetry={p.retryNow} />}
       {p.error && (
         <div role="alert" className="flex flex-wrap items-center gap-3 rounded-md border border-destructive/30 bg-destructive/5 px-3 py-2.5 text-sm">
           <TriangleAlert className="size-4 text-destructive" />
@@ -118,9 +123,9 @@ export function ResearchWorkspace({ id }: { id: string }) {
         </div>
       )}
 
-      {curating && <CurateBoard state={state} onChanged={p.refresh} onWrite={confirmAndWrite} />}
+      {curating && <CurateBoard state={state} onChanged={p.refresh} onWrite={confirmAndWrite} writing={startingWrite} />}
 
-      {!discovering && !curating && <WritingProgress state={state} activity={p.activity} running={p.running} onResume={p.drive} />}
+      {!discovering && !curating && <WritingProgress state={state} activity={p.activity} running={p.running} paused={Boolean(p.pause)} onResume={p.drive} />}
     </div>
   );
 }

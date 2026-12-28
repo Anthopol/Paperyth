@@ -37,7 +37,7 @@ export async function transcribeBlob(blob: Blob): Promise<string> {
   form.append("audio", blob, "speech.webm");
   const res = await fetch("/api/stt", { method: "POST", body: form });
   const body = (await res.json().catch(() => ({}))) as { text?: string; message?: string; error?: string };
-  if (!res.ok) throw new Error(body.error === "quota_exhausted" ? "Free AI quota used up — try again later" : (body.message ?? "Transcription failed"));
+  if (!res.ok) throw new Error(body.error === "quota_exhausted" ? "The free AI models are busy — try again in a minute" : (body.message ?? "Transcription failed"));
   return body.text ?? "";
 }
 
@@ -57,6 +57,9 @@ export function useSpeechInput(opts: {
   const [interim, setInterim] = useState("");
   const [transcribing, setTranscribing] = useState(false);
   const [supported, setSupported] = useState(false);
+  /** The live mic stream, for the level meter (null when none is open). */
+  const [stream, setStream] = useState<MediaStream | null>(null);
+  const meterStream = useRef<MediaStream | null>(null);
   const rec = useRef<Recognition | null>(null);
   const media = useRef<MediaRecorder | null>(null);
   const chunks = useRef<Blob[]>([]);
@@ -74,12 +77,14 @@ export function useSpeechInput(opts: {
 
   const startRecorder = useCallback(async (transcribe: boolean) => {
     const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    setStream(stream);
     const mime = MediaRecorder.isTypeSupported("audio/webm;codecs=opus") ? "audio/webm;codecs=opus" : "";
     const mr = new MediaRecorder(stream, mime ? { mimeType: mime } : undefined);
     chunks.current = [];
     mr.ondataavailable = (e) => e.data.size && chunks.current.push(e.data);
     mr.onstop = async () => {
       stream.getTracks().forEach((t) => t.stop());
+      setStream((cur) => (cur === stream ? null : cur));
       const blob = new Blob(chunks.current, { type: mr.mimeType || "audio/webm" });
       optsRef.current.onAudio?.(blob);
       if (transcribe && blob.size > 0) {
@@ -96,6 +101,30 @@ export function useSpeechInput(opts: {
     };
     mr.start();
     media.current = mr;
+  }, []);
+
+  /**
+   * A mic stream only for the level meter while the Web Speech API listens.
+   * Skipped on Android, where a second capture can stop speech recognition;
+   * the meter then shows a gentle idle animation instead.
+   */
+  const openMeter = useCallback(async () => {
+    if (!navigator.mediaDevices?.getUserMedia || /Android/i.test(navigator.userAgent)) return;
+    try {
+      const s = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
+      meterStream.current = s;
+      setStream(s);
+    } catch {
+      /* the meter is optional */
+    }
+  }, []);
+
+  const closeMeter = useCallback(() => {
+    const s = meterStream.current;
+    meterStream.current = null;
+    if (!s) return;
+    s.getTracks().forEach((t) => t.stop());
+    setStream((cur) => (cur === s ? null : cur));
   }, []);
 
   const start = useCallback(async () => {
@@ -123,6 +152,7 @@ export function useSpeechInput(opts: {
           if (e.error !== "aborted" && e.error !== "no-speech") optsRef.current.onError?.(`Speech recognition: ${e.error}`);
         };
         r.onend = () => {
+          closeMeter();
           setListening(false);
           setInterim("");
           if (media.current?.state === "recording") media.current.stop();
@@ -130,27 +160,30 @@ export function useSpeechInput(opts: {
         r.start();
         rec.current = r;
         if (optsRef.current.onAudio && canRecord()) await startRecorder(false).catch(() => undefined);
+        else await openMeter();
       }
       setListening(true);
     } catch (e) {
       optsRef.current.onError?.((e as Error).message || "Microphone unavailable");
       setListening(false);
     }
-  }, [startRecorder]);
+  }, [startRecorder, openMeter, closeMeter]);
 
   const stop = useCallback(() => {
     rec.current?.stop();
     rec.current = null;
     if (media.current?.state === "recording") media.current.stop();
     media.current = null;
+    closeMeter();
     setListening(false);
     setInterim("");
-  }, []);
+  }, [closeMeter]);
 
   useEffect(() => () => {
     rec.current?.abort();
     if (media.current?.state === "recording") media.current.stop();
+    meterStream.current?.getTracks().forEach((t) => t.stop());
   }, []);
 
-  return { listening, interim, transcribing, supported, start, stop };
+  return { listening, interim, transcribing, supported, stream, start, stop };
 }

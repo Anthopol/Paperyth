@@ -14,7 +14,7 @@ export class HttpError extends Error {
 /** All AI providers are rate limited right now (the shared free quota). */
 export class QuotaExhaustedError extends HttpError {
   constructor(public retryAfter: Date) {
-    super(429, "quota_exhausted", "Free AI quota used up", { retryAfter: retryAfter.toISOString() });
+    super(429, "quota_exhausted", "The free AI models are busy", { retryAfter: retryAfter.toISOString() });
   }
 }
 

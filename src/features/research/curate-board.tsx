@@ -11,6 +11,7 @@ import { embedTexts } from "@/lib/browser/embeddings";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
+import { BusyLabel } from "@/components/busy-label";
 import { authorLine, SourceBadge } from "@/features/papers/badges";
 import type { CollectionPaper, ResearchState } from "./types";
 
@@ -63,7 +64,7 @@ function PaperCard({ p, onToggle, busy }: { p: CollectionPaper; onToggle: () => 
   );
 }
 
-export function CurateBoard({ state, onChanged, onWrite }: { state: ResearchState; onChanged: () => Promise<unknown>; onWrite: () => void }) {
+export function CurateBoard({ state, onChanged, onWrite, writing = false }: { state: ResearchState; onChanged: () => Promise<unknown>; onWrite: () => void; writing?: boolean }) {
   const id = state.collection.id;
   const [busy, setBusy] = useState<string | null>(null);
   const [query, setQuery] = useState("");
@@ -155,8 +156,14 @@ export function CurateBoard({ state, onChanged, onWrite }: { state: ResearchStat
             {active.length} papers · {fulltext} full text · {active.length - fulltext} abstract only · keep 3–30
           </p>
         </div>
-        <Button size="lg" onClick={onWrite} disabled={active.length < 3 || busy !== null}>
-          <PenLine /> Write synthesis
+        <Button size="lg" onClick={onWrite} disabled={active.length < 3 || busy !== null || writing} aria-busy={writing}>
+          {writing ? (
+            <BusyLabel words={["Locking in your papers", "Preparing the notes", "Starting the draft"]} />
+          ) : (
+            <>
+              <PenLine /> Write synthesis
+            </>
+          )}
         </Button>
       </div>
 

@@ -1,19 +1,30 @@
 "use client";
 
-import { Check, CircleDashed, Loader2, Play } from "lucide-react";
+import { Check, CircleDashed, Hourglass, Play } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
+import { BusyLabel } from "@/components/busy-label";
 import { PipelineProgress } from "./pipeline-progress";
 import type { ResearchState } from "./types";
+import { writingPercent } from "./progress";
 
 /** Live writing screen: notes → outline → one section per call → validation. */
-export function WritingProgress({ state, activity, running, onResume }: { state: ResearchState; activity: string | null; running: boolean; onResume: () => void }) {
+export function WritingProgress({
+  state,
+  activity,
+  running,
+  paused = false,
+  onResume,
+}: {
+  state: ResearchState;
+  activity: string | null;
+  running: boolean;
+  paused?: boolean;
+  onResume: () => void;
+}) {
   const steps = state.job?.steps ?? [];
-  const writing = steps.slice(4);
-  const doneCount = writing.filter((s) => s.status === "done").length;
   const sections = state.synthesis?.sections ?? [];
-  const secDone = sections.filter((s) => s.status === "done").length;
-  const pct = Math.round(((doneCount + (sections.length ? secDone / sections.length : 0)) / writing.length) * 100);
+  const pct = writingPercent(steps, sections);
 
   return (
     <section className="grid gap-6 md:grid-cols-[1fr_260px]" aria-label="Writing progress">
@@ -24,6 +35,23 @@ export function WritingProgress({ state, activity, running, onResume }: { state:
           <Progress value={pct} className="mt-3" aria-label="Overall progress" />
           <p className="meta mt-1.5">{pct}% · saved step by step — you can close this tab and come back</p>
         </div>
+
+        {running && (
+          <p className="font-mono text-sm text-cite" aria-live="polite">
+            <BusyLabel key={activity ?? "working"} words={[activity ?? "Working…"]} dots={false} className="[&_svg]:size-3.5" />
+          </p>
+        )}
+        {!running && paused && (
+          <p className="meta flex items-center gap-2">
+            <Hourglass className="size-3.5 text-warn" /> Waiting for a free AI model. It carries on by itself.
+          </p>
+        )}
+        {!running && !paused && (
+          <Button variant="outline" onClick={onResume}>
+            <Play /> Resume writing
+          </Button>
+        )}
+
         {sections.length > 0 && (
           <ol className="divide-y rounded-lg border bg-card">
             {sections.map((s) => (
@@ -40,19 +68,9 @@ export function WritingProgress({ state, activity, running, onResume }: { state:
             ))}
           </ol>
         )}
-        {!running && (
-          <Button variant="outline" onClick={onResume}>
-            <Play /> Resume writing
-          </Button>
-        )}
-        {running && (
-          <p className="meta flex items-center gap-2">
-            <Loader2 className="size-3 animate-spin" /> working…
-          </p>
-        )}
       </div>
       <aside className="h-fit rounded-lg border bg-card p-3">
-        <PipelineProgress steps={steps} activity={activity} />
+        <PipelineProgress steps={steps} />
       </aside>
     </section>
   );

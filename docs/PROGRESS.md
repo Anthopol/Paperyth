@@ -509,3 +509,26 @@ How to check (Paystack **test** keys only):
   the file header). CI now also builds and runs the public e2e suite.
 - Verified locally: typecheck, lint, 215 unit/route tests, webpack production build, 12 public e2e checks passed (10
   skipped until Supabase keys exist).
+
+### 2026-12-28 — UX feedback after the first real run
+
+- **Voice meter:** a small equalizer (`src/features/voice/voice-meter.tsx`) moves with the mic level while dictating.
+  On Android, where a second mic capture can stop speech recognition, it shows an idle wave instead.
+- **Busy buttons:** `src/components/busy-label.tsx` is a spinner with a short changing word. It's used on
+  "Find papers" (Starting → Reading your idea → Opening your workspace) and "Write synthesis" (Locking in your
+  papers → Preparing the notes → Starting the draft). While the pipeline runs, the writing screen shows the current
+  activity with a spinner.
+- **Progress bar:** counts partly-done steps (`src/features/research/progress.ts`), so it moves as papers are read
+  instead of sitting at 0% until all notes are done.
+- **"Free AI quota used up" was misleading.** It meant every shared free model was busy at once, not the user's own
+  allowance. It now reads "Free AI models busy — resumes at HH:MM (countdown)", explains this, and has a "Try now"
+  button. A busy pause no longer shows "Resume writing" (which looked as if the job had stopped).
+- **Usage page:** "AI attempts today" explains that one request can try several models, so tries > requests.
+- **Router:** a provider that answers 401/403 (bad key or blocked network) is skipped for 15 minutes (all its
+  models) instead of being retried on every call, and this doesn't trigger a quota pause.
+- **Thinking models:** free reasoning models (e.g. Nemotron on OpenRouter) could spend the whole `max_tokens`
+  thinking and return nothing ("empty completion"). The OpenAI-compatible adapter now retries those once with
+  reasoning off, then (for models where reasoning is mandatory) with low effort and 4× the budget. Groq retries
+  with `reasoning_effort: low`.
+- Found while debugging: Groq returned `403 Access denied. Please check your network settings` to every call from
+  the dev machine's network (also to plain curl). That is Groq blocking the connection/IP, not the code.

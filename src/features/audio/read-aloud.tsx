@@ -33,7 +33,7 @@ const fmt = (s: number) => {
 function quotaMessage(e: unknown) {
   if (e instanceof ApiError && e.status === 429) {
     const at = e.retryAfter;
-    return e.code === "quota_exhausted" ? `Free AI quota used up${at ? ` — resumes at ${hhmm(at)}` : ""}.` : e.message;
+    return e.code === "quota_exhausted" ? `The free AI models are busy${at ? ` — resumes at ${hhmm(at)}` : ""}.` : e.message;
   }
   return (e as Error).message;
 }

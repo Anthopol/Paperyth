@@ -76,8 +76,11 @@ export default async function UsagePage() {
         )}
       </section>
       <section className="space-y-3">
-        <h2 className="font-serif text-xl">AI calls today</h2>
-        <p className="text-sm text-muted-foreground">Paperyth shares free AI quotas between everyone. When one provider is busy it falls back to the next.</p>
+        <h2 className="font-serif text-xl">AI attempts today</h2>
+        <p className="text-sm text-muted-foreground">
+          One AI request (counted in your allowance above) can try several free models before one answers. Every try is listed here, so these numbers are higher than your request count.
+          “Busy, moved on” means that model said no (rate limited, overloaded or unreachable) and Paperyth tried the next one, at no cost to you.
+        </p>
         {byProvider.size === 0 ? (
           <p className="meta">no AI calls yet today</p>
         ) : (
@@ -86,7 +89,7 @@ export default async function UsagePage() {
               <li key={p} className="flex items-center justify-between px-3 py-2 text-sm">
                 <span className="font-mono">{p}</span>
                 <span className="meta">
-                  {x.calls} calls{x.failed ? ` · ${x.failed} fell back` : ""} · {x.tokens.toLocaleString()} tokens
+                  {x.calls} tries · {x.calls - x.failed} answered{x.failed ? ` · ${x.failed} busy, moved on` : ""} · {x.tokens.toLocaleString()} tokens
                 </span>
               </li>
             ))}

@@ -67,7 +67,7 @@ export class PipelineEngine {
     const s = await this.refresh();
     if (!s?.job) return;
     if (s.job.status === "paused" && s.job.paused_until && new Date(s.job.paused_until) > new Date()) {
-      this.scheduleResume(new Date(s.job.paused_until), "quota", "Free AI quota used up");
+      this.scheduleResume(new Date(s.job.paused_until), "quota", "The free AI models are busy");
       return;
     }
     await this.drive();
@@ -83,6 +83,14 @@ export class PipelineEngine {
     }, Math.max(2_000, until.getTime() - Date.now() + 2_000));
   }
 
+  /** Skips the wait after a busy pause and tries again now. */
+  retryNow() {
+    if (this.timer) clearTimeout(this.timer);
+    this.timer = null;
+    this.set({ pause: null });
+    return this.drive();
+  }
+
   /** Calls a step route with retries; returns null when paused or limited. */
   private async callStep<T>(url: string, body: unknown = {}): Promise<T | null> {
     for (let attempt = 0; ; attempt++) {
@@ -90,7 +98,7 @@ export class PipelineEngine {
         return await api<T>(url, { body });
       } catch (e) {
         if (e instanceof ApiError && e.code === "quota_exhausted") {
-          this.scheduleResume(e.retryAfter, "quota", "Free AI quota used up");
+          this.scheduleResume(e.retryAfter, "quota", "The free AI models are busy");
           return null;
         }
         if (e instanceof ApiError && e.code === "limit_reached") {
@@ -164,7 +172,7 @@ export class PipelineEngine {
           }
           case "notes": {
             const pr = stepOf(s, "notes")?.progress;
-            this.set({ activity: `Reading papers and taking notes…${pr ? ` ${pr.done}/${pr.total}` : ""}` });
+            this.set({ activity: `Reading papers and taking notes${pr ? ` · ${pr.done}/${pr.total} read` : ""}…` });
             if (!(await this.callStep(`/api/research/${this.id}/notes`))) return;
             break;
           }

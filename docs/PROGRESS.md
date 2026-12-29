@@ -637,3 +637,20 @@ How to check (Paystack **test** keys only):
 - The sign-in page says a refused code may be missing, used or expired.
 - If the app runs before 0004 is applied, invites are still created (without expiry) instead of failing.
 - Tests: `tests/onboard.test.ts` (expired code, expired email invite, simultaneous use, wrong email).
+
+### 2026-12-29 — Reading presentation and jump-to-highlight
+
+- Typography from current web guidance (Chrome typography guide, Practical Typography, Tufte CSS): ~66 characters
+  a line, 1.7 line height, larger text on desktop, `text-wrap: pretty`, automatic hyphenation (`lang="en"`).
+  **Justified** on screens ≥ 640 px (with hyphenation, which justified text needs); **left-aligned on phones**,
+  where narrow justified lines open gaps. An **Aa** menu lets each reader choose size (S/M/L) and alignment
+  (auto / justified / left), saved on the device.
+- Section headings get a hairline rule and more space; blockquotes and rules restyled.
+- Citation chips use the reading face (about 40% narrower than monospace), lighter colour, so justified lines
+  around them stay even. "abs" stays monospace.
+- **Contents** that follows your reading position: a sticky rail beside the text on wide screens (public page) /
+  above the margin notes (your own page), collapsible at the top on smaller screens. Thin reading-progress bar,
+  "~N min read". References with hanging indents; a jumped-to reference is tinted.
+- **Highlights:** clicking a highlight's quote in the margin ("show in text") scrolls to that passage and flashes
+  it; on phones the notes sheet closes first. If the passage was edited away, it says so.
+- Shared code: `src/features/reading/reading-tools.tsx` (client) and `reading-time.ts` (server-safe).

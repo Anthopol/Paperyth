@@ -4,22 +4,43 @@ import type { Reference } from "./types";
 
 /** References: papers cited in the text, then the rest of the collection as "also consulted". */
 export function References({ references, cited }: { references: Reference[]; cited: Set<string> }) {
-  const sort = (a: Reference, b: Reference) => a.surname.localeCompare(b.surname) || (a.year ?? 0) - (b.year ?? 0);
+  const sort = (a: Reference, b: Reference) =>
+    a.surname.localeCompare(b.surname) || (a.year ?? 0) - (b.year ?? 0);
   const used = references.filter((r) => cited.has(r.alias)).sort(sort);
   const rest = references.filter((r) => !cited.has(r.alias)).sort(sort);
   const item = (r: Reference) => (
-    <li key={r.alias} id={`ref-${r.alias}`} className="space-y-1 border-b border-dashed pb-3 last:border-0">
-      <p className="font-serif text-[15px] leading-snug">
+    <li
+      key={r.alias}
+      id={`ref-${r.alias}`}
+      className="target:bg-cite/10 scroll-mt-6 space-y-1 border-b border-dashed pb-3 last:border-0"
+    >
+      <p className="pl-6 -indent-6 font-serif text-[15px] leading-snug">
         <span>{authorLine(r.authors, 6)}</span> <span className="meta">({r.year ?? "n.d."})</span>.{" "}
-        <Link href={r.paperId ? `/papers/${r.paperId}` : `/documents/${r.documentId}`} className="italic underline-offset-2 hover:underline">
+        <Link
+          href={r.paperId ? `/papers/${r.paperId}` : `/documents/${r.documentId}`}
+          className="italic underline-offset-2 hover:underline"
+        >
           {r.title}
         </Link>
         {r.venue ? <span className="text-muted-foreground">. {r.venue}</span> : null}
       </p>
-      <div className="flex flex-wrap items-center gap-2">
-        <SourceBadge kind={r.basis === "uploaded document" ? "uploaded" : r.basis === "full text" ? "fulltext" : "abstract"} />
+      <div className="flex flex-wrap items-center gap-2 pl-6">
+        <SourceBadge
+          kind={
+            r.basis === "uploaded document"
+              ? "uploaded"
+              : r.basis === "full text"
+                ? "fulltext"
+                : "abstract"
+          }
+        />
         {r.doi && (
-          <a href={`https://doi.org/${r.doi}`} target="_blank" rel="noreferrer" className="meta hover:underline">
+          <a
+            href={`https://doi.org/${r.doi}`}
+            target="_blank"
+            rel="noreferrer"
+            className="meta hover:underline"
+          >
             doi:{r.doi}
           </a>
         )}

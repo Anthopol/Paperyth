@@ -143,51 +143,106 @@
 }
 /* ── Paperyth reading surface ── */
 @layer components {
+  /*
+   * Long-form reading, following current web typography guidance:
+   * ~66 characters a line, 1.7 line height, old-style figures, hyphenation,
+   * "pretty" wrapping (no lone last words). Justified only where lines are wide
+   * enough and hyphenation is on (narrow justified lines open "rivers" of space);
+   * readers can switch with the Aa menu (html[data-read-align]).
+   */
   .paper-prose {
+    --read-size: 1.0625rem;
     font-family: var(--font-reading), Georgia, serif;
-    font-size: 1.0625rem;
-    line-height: 1.75;
-    max-width: 70ch;
-    font-feature-settings: "kern", "liga", "onum";
+    font-size: var(--read-size);
+    line-height: 1.7;
+    max-width: 66ch;
+    font-feature-settings: "kern", "liga", "onum", "pnum";
+    font-kerning: normal;
     overflow-wrap: break-word;
+    hyphens: auto;
+    -webkit-hyphens: auto;
+    hyphenate-limit-chars: 7 3 3;
+    text-wrap: pretty;
   }
   @media (min-width: 768px) {
-    .paper-prose { font-size: 1.125rem; }
+    .paper-prose { --read-size: 1.1875rem; }
   }
+  html[data-read-size="s"] .paper-prose { font-size: calc(var(--read-size) * 0.9); }
+  html[data-read-size="l"] .paper-prose { font-size: calc(var(--read-size) * 1.12); }
+
+  .paper-prose p,
+  .paper-prose li { text-align: left; }
+  @media (min-width: 640px) {
+    .paper-prose p,
+    .paper-prose li { text-align: justify; }
+  }
+  html[data-read-align="justify"] .paper-prose :is(p, li) { text-align: justify; }
+  html[data-read-align="left"] .paper-prose :is(p, li) { text-align: left; }
+
   .paper-prose h1 { font-size: 2rem; line-height: 1.2; font-weight: 600; margin: 0 0 1rem; letter-spacing: -0.01em; }
-  .paper-prose h2 { font-size: 1.4rem; line-height: 1.3; font-weight: 600; margin: 2.4rem 0 0.8rem; scroll-margin-top: 1.5rem; }
-  .paper-prose h3 { font-size: 1.15rem; font-weight: 600; margin: 1.6rem 0 0.6rem; }
-  .paper-prose p { margin: 0 0 1.1em; }
+  .paper-prose h2 {
+    font-size: 1.45em;
+    line-height: 1.25;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+    margin: 2.8em 0 0.9em;
+    padding-top: 1.1em;
+    border-top: 1px solid var(--border);
+    scroll-margin-top: 1.5rem;
+    text-wrap: balance;
+    hyphens: manual;
+  }
+  .paper-prose > h2:first-child { margin-top: 0; padding-top: 0; border-top: 0; }
+  .paper-prose h3 { font-size: 1.15em; line-height: 1.35; font-weight: 600; margin: 1.9em 0 0.6em; text-wrap: balance; hyphens: manual; scroll-margin-top: 1.5rem; }
+  .paper-prose h4 { font-size: 1em; font-weight: 600; font-style: italic; margin: 1.6em 0 0.4em; }
+  .paper-prose p { margin: 0 0 1.05em; }
   .paper-prose ul, .paper-prose ol { margin: 0 0 1.1em; padding-left: 1.4em; }
   .paper-prose ul { list-style: disc; }
   .paper-prose ol { list-style: decimal; }
-  .paper-prose li { margin: 0.25em 0; }
-  .paper-prose blockquote { border-left: 2px solid var(--border); padding-left: 1em; color: var(--muted-foreground); font-style: italic; }
+  .paper-prose li { margin: 0.3em 0; }
+  .paper-prose li > p { margin: 0; }
+  .paper-prose blockquote { margin: 1.4em 0; border-left: 2px solid var(--cite); padding: 0.1em 0 0.1em 1.1em; color: var(--muted-foreground); font-style: italic; }
+  .paper-prose hr { margin: 2.4em auto; width: 30%; border: 0; border-top: 1px solid var(--border); }
   .paper-prose strong { font-weight: 600; }
   .paper-prose a { color: var(--cite); text-decoration: underline; text-underline-offset: 3px; }
-  .paper-prose mark { background: color-mix(in oklch, var(--warn) 30%, transparent); color: inherit; border-radius: 2px; padding: 0 1px; }
+  .paper-prose mark { background: color-mix(in oklch, var(--warn) 30%, transparent); color: inherit; border-radius: 2px; padding: 0 1px; scroll-margin: 30vh; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
   .paper-prose mark[data-note] { background: color-mix(in oklch, var(--chart-2) 28%, transparent); }
+  /* A highlight you jumped to from the margin flashes so the eye finds it. */
+  .paper-prose mark.ann-flash { animation: ann-flash 1.8s ease-out; }
+  @keyframes ann-flash {
+    0%, 35% { background: color-mix(in oklch, var(--cite) 55%, transparent); box-shadow: 0 0 0 3px color-mix(in oklch, var(--cite) 35%, transparent); }
+    100% { box-shadow: 0 0 0 3px transparent; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .paper-prose mark.ann-flash { animation: none; outline: 2px solid var(--cite); outline-offset: 1px; }
+  }
 
+  /* Citations: present but quiet, so they don't break the reading line. */
   .cite-chip {
-    font-family: var(--font-code), ui-monospace, monospace;
-    font-size: 0.72em;
-    letter-spacing: 0.01em;
+    /* The reading face, not monospace: about 40% narrower, so justified lines around it don't open gaps. */
+    font-family: var(--font-reading), Georgia, serif;
+    font-size: 0.8em;
+    font-feature-settings: "lnum", "tnum";
+    letter-spacing: 0;
     white-space: nowrap;
     /* Its own box: a line can break between two citations that touch (no space between). */
     display: inline-block;
     color: var(--cite);
-    border: 1px solid color-mix(in oklch, var(--cite) 35%, transparent);
-    background: color-mix(in oklch, var(--cite) 7%, transparent);
+    background: color-mix(in oklch, var(--cite) 8%, transparent);
+    border: 1px solid color-mix(in oklch, var(--cite) 18%, transparent);
     border-radius: 3px;
-    padding: 0.05em 0.35em;
-    margin: 0 0.1em;
-    vertical-align: 0.08em;
+    padding: 0 0.28em;
+    margin: 0 0.06em;
+    line-height: 1.45;
+    vertical-align: 0.06em;
     text-decoration: none !important;
+    hyphens: none;
   }
   .cite-chip:hover { background: color-mix(in oklch, var(--cite) 16%, transparent); }
   .cite-chip[data-abstract-only="true"]::after {
     content: "abs";
-    font-size: 0.8em;
+    font-family: var(--font-code), ui-monospace, monospace;
+    font-size: 0.72em;
     margin-left: 0.3em;
     padding: 0 0.2em;
     border-radius: 2px;

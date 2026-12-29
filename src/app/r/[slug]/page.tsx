@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { DocView } from "@/features/sharing/doc-view";
+import { Contents, ReadingOptions, ReadingProgress } from "@/features/reading/reading-tools";
+import { readingMinutes } from "@/features/reading/reading-time";
 import { PublicAudio } from "@/features/sharing/public-audio";
 import { description, loadPublic, publicAudioUrl } from "@/features/sharing/load-public";
 import { authorLine } from "@/lib/research/format";
@@ -73,7 +75,7 @@ export default async function PublicSynthesisPage({ params }: Props) {
     <li
       key={r.alias}
       id={`ref-${r.alias}`}
-      className="scroll-mt-6 font-serif text-[15px] leading-snug [overflow-wrap:anywhere]"
+      className="target:bg-cite/10 scroll-mt-6 pl-6 -indent-6 font-serif text-[15px] leading-snug [overflow-wrap:anywhere]"
     >
       {authorLine(r.authors, 6)} ({r.year ?? "n.d."}).{" "}
       {r.url ? (
@@ -99,62 +101,77 @@ export default async function PublicSynthesisPage({ params }: Props) {
 
   return (
     <div className="bg-background min-h-dvh overflow-x-clip">
+      <ReadingProgress targetId="main" />
       <header className="border-b">
-        <div className="mx-auto flex max-w-3xl items-center justify-between px-4 py-3">
+        <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-2.5">
           <Link href="/" className="font-mono text-sm tracking-tight">
             paperyth<span className="text-cite">.</span>
           </Link>
-          <span className="meta">public synthesis</span>
+          <div className="flex items-center gap-2">
+            <span className="meta hidden sm:inline">public synthesis</span>
+            <ReadingOptions />
+          </div>
         </div>
       </header>
-      <article id="main" className="mx-auto max-w-3xl space-y-8 px-4 py-8 md:py-12">
-        <header className="space-y-3">
-          <p className="kicker flex flex-wrap gap-x-3">
-            <span>{p.level}</span>
-            {p.yearFrom || p.yearTo ? (
-              <span>{`${p.yearFrom ?? "…"}–${p.yearTo ?? "…"}`}</span>
-            ) : null}
-            <span>{p.references.length} papers</span>
-            {p.wordCount ? <span>{p.wordCount.toLocaleString()} words</span> : null}
-          </p>
-          <h1 className="font-serif text-3xl leading-tight text-balance [overflow-wrap:anywhere] md:text-5xl">
-            {p.title}
-          </h1>
-          <p className="text-muted-foreground font-serif">
-            by {p.author}
-            {date ? ` · ${date}` : ""}
-          </p>
-          {p.tags.length > 0 && (
-            <p className="text-muted-foreground flex flex-wrap gap-2 font-mono text-xs">
-              {p.tags.map((t) => `#${t}`).join("  ")}
+      <div className="mx-auto max-w-6xl px-4 xl:grid xl:grid-cols-[200px_minmax(0,1fr)] xl:gap-14">
+        <aside className="hidden xl:block">
+          <div className="sticky top-6 max-h-[calc(100dvh-3rem)] overflow-y-auto py-14">
+            <Contents rootId="main" variant="rail" />
+          </div>
+        </aside>
+        <article id="main" className="mx-auto w-full max-w-[44rem] space-y-8 py-8 md:py-12 xl:mx-0">
+          <header className="space-y-3">
+            <p className="kicker flex flex-wrap gap-x-3">
+              <span>{p.level}</span>
+              {p.yearFrom || p.yearTo ? (
+                <span>{`${p.yearFrom ?? "…"}–${p.yearTo ?? "…"}`}</span>
+              ) : null}
+              <span>{p.references.length} papers</span>
+              {p.wordCount ? <span>{p.wordCount.toLocaleString()} words</span> : null}
+              {readingMinutes(p.wordCount) ? (
+                <span>~{readingMinutes(p.wordCount)} min read</span>
+              ) : null}
             </p>
-          )}
-        </header>
+            <h1 className="font-serif text-3xl leading-tight text-balance [overflow-wrap:anywhere] md:text-5xl">
+              {p.title}
+            </h1>
+            <p className="text-muted-foreground font-serif">
+              by {p.author}
+              {date ? ` · ${date}` : ""}
+            </p>
+            {p.tags.length > 0 && (
+              <p className="text-muted-foreground flex flex-wrap gap-2 font-mono text-xs">
+                {p.tags.map((t) => `#${t}`).join("  ")}
+              </p>
+            )}
+          </header>
 
-        {audio && p.audio && (
-          <PublicAudio src={audio} chapters={p.audio.chapters} mode={p.audio.mode} />
-        )}
-        {p.commentaryPosition === "top" && <Commentary p={p} />}
-        <DocView doc={p.doc} />
-        {p.commentaryPosition === "bottom" && <Commentary p={p} />}
-
-        <section aria-labelledby="refs" className="space-y-3 border-t pt-6">
-          <h2 id="refs" className="kicker">
-            References · {used.length}
-          </h2>
-          <ol className="space-y-2.5">{used.map(refItem)}</ol>
-          {rest.length > 0 && (
-            <>
-              <h3 className="kicker pt-3">Also consulted · {rest.length}</h3>
-              <ul className="space-y-2.5">{rest.map(refItem)}</ul>
-            </>
+          <Contents rootId="main" variant="collapsible" className="xl:hidden" />
+          {audio && p.audio && (
+            <PublicAudio src={audio} chapters={p.audio.chapters} mode={p.audio.mode} />
           )}
-          <p className="meta pt-2">
-            Citations marked “abs” were read from the abstract only. Every citation points to a real
-            paper in this list.
-          </p>
-        </section>
-      </article>
+          {p.commentaryPosition === "top" && <Commentary p={p} />}
+          <DocView doc={p.doc} />
+          {p.commentaryPosition === "bottom" && <Commentary p={p} />}
+
+          <section aria-labelledby="refs" className="space-y-3 border-t pt-6">
+            <h2 id="refs" className="kicker">
+              References · {used.length}
+            </h2>
+            <ol className="space-y-2.5">{used.map(refItem)}</ol>
+            {rest.length > 0 && (
+              <>
+                <h3 className="kicker pt-3">Also consulted · {rest.length}</h3>
+                <ul className="space-y-2.5">{rest.map(refItem)}</ul>
+              </>
+            )}
+            <p className="meta pt-2">
+              Citations marked “abs” were read from the abstract only. Every citation points to a
+              real paper in this list.
+            </p>
+          </section>
+        </article>
+      </div>
       <footer className="border-t">
         <div className="mx-auto flex max-w-3xl flex-wrap items-center justify-between gap-2 px-4 py-6">
           <p className="meta">

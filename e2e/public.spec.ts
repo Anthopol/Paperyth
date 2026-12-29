@@ -10,7 +10,7 @@ test.describe("public pages", () => {
   test("home explains the product and links to sign-in", async ({ page }) => {
     await page.goto("/");
     await expect(page.getByRole("heading", { level: 1 })).toContainText("review of real papers");
-    await expect(page.getByRole("link", { name: "Sign in" })).toBeVisible();
+    await expect(page.getByRole("navigation", { name: "Site" }).getByRole("link", { name: "Sign in" })).toBeVisible();
   });
 
   test("skip link is the first tab stop and targets the main content", async ({ page, browserName }) => {

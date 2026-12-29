@@ -57,7 +57,7 @@ jobs:
           fi
           echo "schema present: $has_schema · 0001 recorded: $recorded"
           if [ "$has_schema" = "t" ] && [ "$recorded" != "t" ]; then
-            supabase migration repair 0001 --status applied --db-url "$SUPABASE_DB_URL"
+            supabase migration repair 0001 --status applied --db-url "$SUPABASE_DB_URL" --yes
           fi
 
       - name: Apply new migrations

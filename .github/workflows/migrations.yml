@@ -50,7 +50,11 @@ jobs:
           SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
         run: |
           has_schema=$(psql "$SUPABASE_DB_URL" -tAc "select to_regclass('public.profiles') is not null")
-          recorded=$(psql "$SUPABASE_DB_URL" -tAc "select case when to_regclass('supabase_migrations.schema_migrations') is null then false else exists(select 1 from supabase_migrations.schema_migrations where version = '0001') end")
+          # Two queries: Postgres rejects a query that names a missing table, even in an unused branch.
+          recorded=f
+          if [ "$(psql "$SUPABASE_DB_URL" -tAc "select to_regclass('supabase_migrations.schema_migrations') is not null")" = "t" ]; then
+            recorded=$(psql "$SUPABASE_DB_URL" -tAc "select exists(select 1 from supabase_migrations.schema_migrations where version = '0001')")
+          fi
           echo "schema present: $has_schema · 0001 recorded: $recorded"
           if [ "$has_schema" = "t" ] && [ "$recorded" != "t" ]; then
             supabase migration repair 0001 --status applied --db-url "$SUPABASE_DB_URL"

@@ -5,10 +5,18 @@ import { useRef } from "react";
 const mmss = (s: number) => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, "0")}`;
 
 /** Audio player for a published synthesis (the owner's saved MP3), with chapters. */
-export function PublicAudio({ src, chapters, mode }: { src: string; chapters: { heading: string; start: number }[]; mode: string }) {
+export function PublicAudio({
+  src,
+  chapters,
+  mode,
+}: {
+  src: string;
+  chapters: { heading: string; start: number }[];
+  mode: string;
+}) {
   const ref = useRef<HTMLAudioElement>(null);
   return (
-    <section aria-label="Listen" className="space-y-2 rounded-lg border bg-muted/30 p-3">
+    <section aria-label="Listen" className="bg-muted/30 space-y-2 rounded-lg border p-3">
       <p className="kicker">listen · {mode === "podcast" ? "two-host podcast" : "narrated"}</p>
       <audio ref={ref} controls preload="metadata" src={src} className="w-full" />
       {chapters.length > 1 && (

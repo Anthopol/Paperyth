@@ -654,3 +654,18 @@ How to check (Paystack **test** keys only):
 - **Highlights:** clicking a highlight's quote in the margin ("show in text") scrolls to that passage and flashes
   it; on phones the notes sheet closes first. If the passage was edited away, it says so.
 - Shared code: `src/features/reading/reading-tools.tsx` (client) and `reading-time.ts` (server-safe).
+
+### 2026-12-29 — Public page: author bar, listen and PDF for visitors
+
+- **Author bar:** when the signed-in author opens their own `/r/<slug>`, a bar offers "Open in editor" and
+  "Sharing settings" (opens the Share dialog). `GET /api/public/[slug]/owner` answers only `{ mine }` (+ the
+  research id, for the owner), `no-store`; RLS limits the query to the caller's own rows. Visitors see nothing.
+- **Visitors can listen:** narrator script is built on the server from the public text (no AI) and voiced on the
+  visitor's device (same player; first time downloads ~90 MB, noted on the page). The author's podcast version is
+  offered only if it's complete and made for this exact text; visitors never trigger AI calls. No MP3 download or
+  cloud save for visitors. A published saved MP3 still shows as before.
+- **Visitors can download a PDF** in the same academic layout (built in the browser from the public data).
+- **Author controls:** Share dialog → "Visitors can: Listen / Download a PDF", both on by default
+  (migration `0005_public_extras.sql`: `syntheses.public_listen`, `public_download`; `get_public_synthesis` now
+  returns them and the cached podcast script). Before the migration is applied, both count as on.
+- Tests in `tests/sharing.test.ts` (defaults, switches, narrator script, podcast version check, owner check).

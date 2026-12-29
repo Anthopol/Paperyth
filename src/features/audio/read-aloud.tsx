@@ -61,29 +61,62 @@ function quotaMessage(e: unknown) {
   return (e as Error).message;
 }
 
+/** Where the spoken script comes from: the API (owner) or the public page itself (visitors). */
+type ScriptSource = {
+  narrator(): Promise<{ chapters: Chapter[]; version: string }>;
+  podcastHead(): Promise<{ headings: string[]; chapters: (Segment[] | null)[]; version: string }>;
+  podcastChapter(i: number): Promise<Segment[]>;
+};
+
+function apiSource(ownerType: OwnerType, ownerId: string): ScriptSource {
+  return {
+    narrator: () => api("/api/audio/script", { body: { ownerType, ownerId, mode: "narrator" } }),
+    podcastHead: () => api("/api/audio/script", { body: { ownerType, ownerId, mode: "podcast" } }),
+    podcastChapter: (i) =>
+      api<{ lines: Segment[] }>("/api/audio/script", {
+        body: { ownerType, ownerId, mode: "podcast", chapter: i },
+      }).then((r) => r.lines),
+  };
+}
+
+/** A public page's own scripts: no requests, no AI. */
+export type VisitorScripts = {
+  narration: { version: string; chapters: Chapter[] };
+  podcast: Segment[][] | null;
+};
+function visitorSource(v: VisitorScripts): ScriptSource {
+  return {
+    narrator: async () => v.narration,
+    podcastHead: async () => {
+      if (!v.podcast)
+        throw new Error("The author hasn't made a podcast version of this synthesis.");
+      return {
+        headings: v.narration.chapters.map((c) => c.heading),
+        chapters: v.podcast,
+        version: v.narration.version,
+      };
+    },
+    podcastChapter: async (i) => v.podcast?.[i] ?? [],
+  };
+}
+
 /** Fetches the script and feeds it to the engine (podcast: chapter by chapter). */
 async function feed(
   engine: PlayerEngine,
-  ownerType: OwnerType,
-  ownerId: string,
+  source: ScriptSource,
   mode: Mode,
   onHeadings: (h: string[]) => void,
   onStart: () => void,
 ) {
   if (mode === "narrator") {
-    const r = await api<{ chapters: Chapter[]; version: string }>("/api/audio/script", {
-      body: { ownerType, ownerId, mode },
-    });
+    const r = await source.narrator();
     onHeadings(r.chapters.map((c) => c.heading));
     engine.setVersion(r.version);
     engine.append(toItems(r.chapters), true);
     onStart();
     return;
   }
-  const head = await api<{ headings: string[]; chapters: (Segment[] | null)[]; version: string }>(
-    "/api/audio/script",
-    { body: { ownerType, ownerId, mode } },
-  );
+  const head = await source.podcastHead();
   onHeadings(head.headings);
   engine.setVersion(head.version);
   engine.setChapterCount(head.headings.length);
@@ -96,11 +129,7 @@ async function feed(
     if (i >= head.headings.length) return;
     if (!fetches.has(i)) {
       const cached = head.chapters[i];
-      const p = cached
-        ? Promise.resolve(cached)
-        : api<{ lines: Segment[] }>("/api/audio/script", {
-            body: { ownerType, ownerId, mode, chapter: i },
-          }).then((r) => r.lines);
+      const p = cached ? Promise.resolve(cached) : source.podcastChapter(i);
       p.catch(() => undefined); // handled when awaited
       fetches.set(i, p);
     }
@@ -134,6 +163,7 @@ function MiniPlayer({
   ownerType,
   ownerId,
   onSaved,
+  allowSave = true,
 }: {
   session: Session;
   title: string;
@@ -141,11 +171,13 @@ function MiniPlayer({
   ownerType: OwnerType;
   ownerId: string;
   onSaved: () => void;
+  /** Visitors listen only: no MP3 download, no cloud save. */
+  allowSave?: boolean;
 }) {
   const { engine, headings } = session;
   const s: PlayerState = useSyncExternalStore(engine.subscribe, engine.getState, engine.getState);
   const [busy, setBusy] = useState<string | null>(null);
-  const ent = useEntitlements();
+  const ent = useEntitlements(allowSave);
   const cloudOff = ent !== null && ent.cloud_audio_mb <= 0;
 
   async function render(kind: "download" | "cloud") {
@@ -312,26 +344,30 @@ function MiniPlayer({
               ))}
             </PopoverContent>
           </Popover>
-          <Button
-            size="icon-sm"
-            variant="ghost"
-            aria-label="Download MP3"
-            title="Download MP3"
-            disabled={!!busy || s.status === "loading"}
-            onClick={() => render("download")}
-          >
-            <Download />
-          </Button>
-          <Button
-            size="icon-sm"
-            variant="ghost"
-            aria-label="Save to cloud"
-            title={cloudOff ? `Save to cloud · ${NOT_ON_PLAN}` : "Save MP3 to your cloud audio"}
-            disabled={!!busy || s.status === "loading" || cloudOff}
-            onClick={() => render("cloud")}
-          >
-            <UploadCloud />
-          </Button>
+          {allowSave && (
+            <>
+              <Button
+                size="icon-sm"
+                variant="ghost"
+                aria-label="Download MP3"
+                title="Download MP3"
+                disabled={!!busy || s.status === "loading"}
+                onClick={() => render("download")}
+              >
+                <Download />
+              </Button>
+              <Button
+                size="icon-sm"
+                variant="ghost"
+                aria-label="Save to cloud"
+                title={cloudOff ? `Save to cloud · ${NOT_ON_PLAN}` : "Save MP3 to your cloud audio"}
+                disabled={!!busy || s.status === "loading" || cloudOff}
+                onClick={() => render("cloud")}
+              >
+                <UploadCloud />
+              </Button>
+            </>
+          )}
           <Button size="icon-sm" variant="ghost" aria-label="Close player" onClick={onClose}>
             <X />
           </Button>
@@ -347,14 +383,19 @@ export function ReadAloud({
   ownerType,
   ownerId,
   title,
+  visitor,
+  buttonVariant = "outline",
 }: {
   ownerType: OwnerType;
   ownerId: string;
   title: string;
+  /** Public page: the scripts come with the page; listen only (no saving, no AI). */
+  visitor?: VisitorScripts;
+  buttonVariant?: "outline" | "default";
 }) {
   const [open, setOpen] = useState(false);
   const [mode, setMode] = useState<Mode>("narrator");
-  const ent = useEntitlements();
+  const ent = useEntitlements(!visitor);
   const [voiceA, setVoiceA] = useState("af_heart");
   const [voiceB, setVoiceB] = useState("am_michael");
   const [session, setSession] = useState<Session | null>(null);
@@ -396,8 +437,7 @@ export function ReadAloud({
     setOpen(false);
     feed(
       engine,
-      ownerType,
-      ownerId,
+      visitor ? visitorSource(visitor) : apiSource(ownerType, ownerId),
       mode,
       (headings) => {
         s.headings = headings;
@@ -413,7 +453,7 @@ export function ReadAloud({
 
   return (
     <>
-      <Button variant="outline" size="sm" onClick={() => setOpen(true)}>
+      <Button variant={buttonVariant} size="sm" onClick={() => setOpen(true)}>
         <Headphones /> Listen
       </Button>
       <Dialog open={open} onOpenChange={setOpen}>
@@ -431,14 +471,25 @@ export function ReadAloud({
             {(
               [
                 ["narrator", "One narrator", "Reads the text, citations spoken naturally."],
-                ["podcast", "Two-host podcast", "Two voices discuss the findings (uses AI)."],
+                [
+                  "podcast",
+                  "Two-host podcast",
+                  visitor
+                    ? "Two voices discuss the findings."
+                    : "Two voices discuss the findings (uses AI).",
+                ],
               ] as const
             ).map(([m, label, desc]) => {
-              const locked = m === "podcast" && ent !== null && !ent.podcast_mode;
+              const noPodcast = m === "podcast" && !!visitor && !visitor.podcast;
+              const locked =
+                noPodcast || (m === "podcast" && !visitor && ent !== null && !ent.podcast_mode);
+              const lockText = noPodcast
+                ? "The author hasn't made a podcast version."
+                : NOT_ON_PLAN;
               return (
                 <label
                   key={m}
-                  title={locked ? NOT_ON_PLAN : undefined}
+                  title={locked ? lockText : undefined}
                   className={cn(
                     "has-[:checked]:border-cite has-[:checked]:bg-cite/5 rounded-md border p-3 text-sm",
                     "has-[:focus-visible]:ring-ring has-[:focus-visible]:ring-2",
@@ -459,7 +510,7 @@ export function ReadAloud({
                     {locked && <Lock className="size-3" aria-hidden />}
                   </span>
                   <span className="text-muted-foreground mt-1 block text-xs">
-                    {locked ? NOT_ON_PLAN : desc}
+                    {locked ? lockText : desc}
                   </span>
                 </label>
               );
@@ -492,7 +543,7 @@ export function ReadAloud({
           <Button onClick={begin}>
             <Play /> Start listening
           </Button>
-          <SavedRecordings key={savedKey} ownerType={ownerType} ownerId={ownerId} />
+          {!visitor && <SavedRecordings key={savedKey} ownerType={ownerType} ownerId={ownerId} />}
         </DialogContent>
       </Dialog>
       {session &&
@@ -505,6 +556,7 @@ export function ReadAloud({
             ownerId={ownerId}
             onClose={close}
             onSaved={() => setSavedKey((k) => k + 1)}
+            allowSave={!visitor}
           />,
           document.body,
         )}

@@ -18,9 +18,10 @@ export type ClientEntitlements = {
 let cache: Promise<ClientEntitlements | null> | null = null;
 
 /** Loads the entitlements once per page load (shared by every component). null while loading or signed out. */
-export function useEntitlements(): ClientEntitlements | null {
+export function useEntitlements(enabled = true): ClientEntitlements | null {
   const [ent, setEnt] = useState<ClientEntitlements | null>(null);
   useEffect(() => {
+    if (!enabled) return; // e.g. a signed-out visitor on a public page
     cache ??= api<{ entitlements: ClientEntitlements }>("/api/me")
       .then((r) => r.entitlements)
       .catch(() => {
@@ -32,6 +33,6 @@ export function useEntitlements(): ClientEntitlements | null {
     return () => {
       live = false;
     };
-  }, []);
+  }, [enabled]);
   return ent;
 }

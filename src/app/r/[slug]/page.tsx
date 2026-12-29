@@ -5,6 +5,11 @@ import { DocView } from "@/features/sharing/doc-view";
 import { Contents, ReadingOptions, ReadingProgress } from "@/features/reading/reading-tools";
 import { readingMinutes } from "@/features/reading/reading-time";
 import { PublicAudio } from "@/features/sharing/public-audio";
+import { OwnerBar } from "@/features/sharing/owner-bar";
+import { ReadAloud } from "@/features/audio/read-aloud";
+import { PublicPdfButton } from "@/features/pdf/pdf-dialog";
+import type { PdfInput } from "@/features/pdf/synthesis-pdf";
+import { citeName } from "@/lib/research/format";
 import { description, loadPublic, publicAudioUrl } from "@/features/sharing/load-public";
 import { authorLine } from "@/lib/research/format";
 import { env } from "@/lib/env";
@@ -63,6 +68,36 @@ export default async function PublicSynthesisPage({ params }: Props) {
   );
   const used = refs.filter((r) => cited.has(r.alias));
   const rest = refs.filter((r) => !cited.has(r.alias));
+  const pdf: PdfInput | null = p.download
+    ? {
+        title: p.title,
+        author: p.author,
+        date: new Date(p.updatedAt ?? p.publishedAt ?? 0).toLocaleDateString("en", {
+          year: "numeric",
+          month: "long",
+          day: "numeric",
+        }),
+        topic: p.topic,
+        yearFrom: p.yearFrom,
+        yearTo: p.yearTo,
+        level: p.level,
+        doc: p.doc,
+        commentary: p.commentary,
+        commentaryPosition: p.commentaryPosition,
+        references: p.references.map((r) => ({
+          alias: r.alias,
+          label: `${citeName(r.authors)} (${r.year ?? "n.d."})`,
+          title: r.title,
+          authors: r.authors,
+          year: r.year,
+          venue: r.venue,
+          doi: r.doi,
+          url: r.url,
+          abstractOnly: r.abstractOnly,
+          uploaded: r.uploaded,
+        })),
+      }
+    : null;
   const date = p.publishedAt
     ? new Date(p.publishedAt).toLocaleDateString("en", {
         year: "numeric",
@@ -102,6 +137,7 @@ export default async function PublicSynthesisPage({ params }: Props) {
   return (
     <div className="bg-background min-h-dvh overflow-x-clip">
       <ReadingProgress targetId="main" />
+      <OwnerBar slug={p.slug} />
       <header className="border-b">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-2.5">
           <Link href="/" className="font-mono text-sm tracking-tight">
@@ -143,6 +179,25 @@ export default async function PublicSynthesisPage({ params }: Props) {
               <p className="text-muted-foreground flex flex-wrap gap-2 font-mono text-xs">
                 {p.tags.map((t) => `#${t}`).join("  ")}
               </p>
+            )}
+            {(p.listen || pdf) && (
+              <div className="flex flex-wrap items-center gap-2 pt-1">
+                {p.listen && (
+                  <ReadAloud
+                    ownerType="synthesis"
+                    ownerId={p.id}
+                    title={p.title}
+                    visitor={{ narration: p.narration, podcast: p.podcast }}
+                    buttonVariant="default"
+                  />
+                )}
+                {pdf && <PublicPdfButton input={pdf} />}
+                {p.listen && (
+                  <span className="meta">
+                    listening is voiced on your device · first time downloads ~90 MB
+                  </span>
+                )}
+              </div>
             )}
           </header>
 

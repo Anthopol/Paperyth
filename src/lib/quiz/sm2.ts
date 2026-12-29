@@ -4,7 +4,11 @@
  */
 export type Sm2State = { ease: number; interval_days: number; reps: number };
 
-export function sm2(prev: Sm2State, quality: number, now = new Date()): Sm2State & { due_at: string } {
+export function sm2(
+  prev: Sm2State,
+  quality: number,
+  now = new Date(),
+): Sm2State & { due_at: string } {
   const q = Math.max(0, Math.min(5, Math.round(quality)));
   let { ease, interval_days, reps } = prev;
   if (q < 3) {

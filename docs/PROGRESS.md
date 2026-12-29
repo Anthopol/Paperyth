@@ -669,3 +669,19 @@ How to check (Paystack **test** keys only):
   (migration `0005_public_extras.sql`: `syntheses.public_listen`, `public_download`; `get_public_synthesis` now
   returns them and the cached podcast script). Before the migration is applied, both count as on.
 - Tests in `tests/sharing.test.ts` (defaults, switches, narrator script, podcast version check, owner check).
+
+### 2026-12-29 — Quiz: busy AI handled for you, instant answers
+
+- **Writing a quiz** is split into up to 4 smaller parts (about 7,000 characters of text each), so each AI call is
+  shorter and less likely to hit the router's time budget. When the free models are busy, the page waits and
+  tries again by itself (up to 8 times, 5–60 s, with a countdown, "Try now" and "Stop") and carries on from the
+  questions already written. Nothing is lost: questions written so far are saved, and an unfinished quiz offers
+  "Continue writing questions" or "Start with the N ready".
+- **Busy failures are free:** `aiForUser` gives the daily AI request back when the router reports every free model
+  busy (`QuotaExhaustedError`), so automatic retries don't use up the user's allowance. (`consume_usage` accepts
+  a negative amount; no migration.)
+- **Instant marking:** multiple-choice and flashcards are marked in the browser from the card's own answer and
+  explanation, then saved in the background (2 retries, then a small note). Written or spoken answers that match
+  the model answer exactly skip the AI on the server. Open answers are still marked by the AI.
+- The misleading "resumes at HH:MM" (it showed the current minute) is replaced by a plain message.
+- Tests in `tests/quiz.test.ts` (parts, busy retry continues the same quiz, exact answer without AI, refund).

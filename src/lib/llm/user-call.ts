@@ -1,6 +1,7 @@
 import "server-only";
 import type { ZodType, z } from "zod";
-import { consumeOrThrow, getEntitlements } from "@/lib/entitlements";
+import { consume, consumeOrThrow, getEntitlements } from "@/lib/entitlements";
+import { QuotaExhaustedError } from "@/lib/errors";
 import { llm } from "@/lib/llm";
 import type { CallOptions } from "@/lib/llm/router";
 
@@ -16,8 +17,18 @@ export async function aiForUser(
   userId: string,
   opts: Omit<CallOptions<undefined>, "aiTier" | "userId">,
 ): Promise<{ data: string; model: string; provider: string }>;
-export async function aiForUser(userId: string, opts: Omit<CallOptions<ZodType | undefined>, "aiTier" | "userId">) {
+export async function aiForUser(
+  userId: string,
+  opts: Omit<CallOptions<ZodType | undefined>, "aiTier" | "userId">,
+) {
   const ent = await getEntitlements(userId);
   await consumeOrThrow(userId, "ai_requests_per_day");
-  return llm({ ...(opts as CallOptions<undefined>), aiTier: ent.ai_tier, userId });
+  try {
+    return await llm({ ...(opts as CallOptions<undefined>), aiTier: ent.ai_tier, userId });
+  } catch (e) {
+    // The shared free models were busy: that's not the user's fault, so give the request back.
+    if (e instanceof QuotaExhaustedError)
+      await consume(userId, "ai_requests_per_day", -1).catch(() => undefined);
+    throw e;
+  }
 }

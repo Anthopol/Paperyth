@@ -8,7 +8,10 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { QuizPlayer } from "./quiz-player";
 import type { PlayItem, Question } from "./types";
 
-type ReviewData = { items: { quiz_id: string; title: string; collection_id: string | null; question: Question }[]; upcoming: number };
+type ReviewData = {
+  items: { quiz_id: string; title: string; collection_id: string | null; question: Question }[];
+  upcoming: number;
+};
 
 /** Spaced-repetition queue: missed questions from every quiz, when they're due. */
 export function ReviewWorkspace() {
@@ -25,7 +28,12 @@ export function ReviewWorkspace() {
     };
   }, [reload]);
 
-  const items: PlayItem[] = (data?.items ?? []).map((i) => ({ quizId: i.quiz_id, question: i.question, collectionId: i.collection_id, title: i.title }));
+  const items: PlayItem[] = (data?.items ?? []).map((i) => ({
+    quizId: i.quiz_id,
+    question: i.question,
+    collectionId: i.collection_id,
+    title: i.title,
+  }));
   return (
     <div className="mx-auto max-w-2xl space-y-6 px-4 py-6 md:px-8 md:py-10">
       <header className="space-y-1 border-b pb-4">
@@ -37,18 +45,22 @@ export function ReviewWorkspace() {
           </p>
         )}
       </header>
-      {error && <p className="text-sm text-destructive">{error}</p>}
+      {error && <p className="text-destructive text-sm">{error}</p>}
       {!data && !error && <Skeleton className="h-48 w-full" />}
       {data && !items.length && (
         <div className="space-y-2 rounded-lg border border-dashed p-8 text-center">
-          <CalendarCheck className="mx-auto size-6 text-ok" />
-          <p className="font-serif">Nothing due. Questions you miss in a quiz come back here on later days.</p>
+          <CalendarCheck className="text-ok mx-auto size-6" />
+          <p className="font-serif">
+            Nothing due. Questions you miss in a quiz come back here on later days.
+          </p>
           <Link href="/library" className="meta underline">
             open your library
           </Link>
         </div>
       )}
-      {items.length > 0 && <QuizPlayer key={reload} items={items} onFinished={() => setReload((r) => r + 1)} />}
+      {items.length > 0 && (
+        <QuizPlayer key={reload} items={items} onFinished={() => setReload((r) => r + 1)} />
+      )}
     </div>
   );
 }

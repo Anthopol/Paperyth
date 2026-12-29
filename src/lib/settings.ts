@@ -6,6 +6,8 @@ export const SETTING_DEFAULTS = {
   payments_enabled: false,
   invite_only: true,
   grace_days: 3,
+  /** Days an invite code stays usable after it is sent (re-sending renews it). */
+  invite_expiry_days: 14,
   passkeys_enabled: true,
   admin_email_fallback: false,
   active_gateways: ["paystack"] as string[],

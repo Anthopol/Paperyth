@@ -2,7 +2,7 @@ import { json, parseBody } from "@/lib/api";
 import { withAdmin } from "@/lib/admin/guard";
 import { inviteSchema } from "@/lib/validation/admin";
 import { getSetting } from "@/lib/settings";
-import { inviteByEmail, inviteCode } from "@/lib/admin/invites";
+import { insertInvite, inviteByEmail, inviteCode } from "@/lib/admin/invites";
 
 /** Invites, waitlist and the invite-only switch. */
 export const GET = withAdmin(async ({ db }) => {
@@ -26,7 +26,7 @@ export const POST = withAdmin(async ({ req, db, user, profile, audit }) => {
     if (r.status !== "duplicate") await audit(r.status === "created" ? "invite.created" : "invite.resent", r.invite.email ?? r.invite.code, { emailed: r.emailed });
     return json({ invite: r.invite, emailed: r.emailed, status: r.status }, r.status === "created" ? 201 : 200);
   }
-  const { data, error } = await db.from("invites").insert({ email: null, code: inviteCode(), invited_by: user.id }).select("*").single();
+  const { data, error } = await insertInvite(db, { email: null, code: inviteCode(), invited_by: user.id });
   if (error) throw error;
   await audit("invite.created", (data as { code: string }).code, { emailed: false });
   return json({ invite: data, emailed: false, status: "created" }, 201);

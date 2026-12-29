@@ -52,6 +52,61 @@ describe("sign-up gate", () => {
 
   it("blocks suspended users", async () => {
     db.table("profiles").push({ id: "s", role: "user", suspended: true });
-    expect(await ensureProfile({ id: "s", email: "s@example.com" })).toEqual({ ok: false, reason: "suspended" });
+    expect(await ensureProfile({ id: "s", email: "s@example.com" })).toEqual({
+      ok: false,
+      reason: "suspended",
+    });
+  });
+});
+
+describe("invite codes: once, and they expire", () => {
+  it("refuses an expired code, and an expired invite addressed to the email", async () => {
+    const past = new Date(Date.now() - 60_000).toISOString();
+    db.table("invites").push({
+      id: "old",
+      code: "OLDCODE1",
+      email: null,
+      used_by: null,
+      expires_at: past,
+    });
+    db.table("invites").push({
+      id: "old2",
+      code: "OLDCODE2",
+      email: "late@example.com",
+      used_by: null,
+      expires_at: past,
+    });
+    expect((await ensureProfile({ id: "e1", email: "e1@example.com" }, "OLDCODE1")).ok).toBe(false);
+    expect((await ensureProfile({ id: "e2", email: "late@example.com" })).ok).toBe(false);
+    expect(db.table("invites").find((i) => i.id === "old")?.used_by).toBeNull();
+  });
+
+  it("accepts a code before it expires", async () => {
+    const future = new Date(Date.now() + 86_400_000).toISOString();
+    db.table("invites").push({
+      id: "new",
+      code: "NEWCODE1",
+      email: null,
+      used_by: null,
+      expires_at: future,
+    });
+    expect((await ensureProfile({ id: "n1", email: "n1@example.com" }, "NEWCODE1")).ok).toBe(true);
+  });
+
+  it("two people using the same code at the same moment: exactly one gets in", async () => {
+    const [a, b] = await Promise.all([
+      ensureProfile({ id: "r1", email: "r1@example.com" }, "ABCD-1234"),
+      ensureProfile({ id: "r2", email: "r2@example.com" }, "ABCD-1234"),
+    ]);
+    expect([a.ok, b.ok].filter(Boolean)).toHaveLength(1);
+    expect(db.table("profiles")).toHaveLength(1);
+    const loser = a.ok ? "r2" : "r1";
+    expect(db.deletedUsers).toContain(loser);
+  });
+
+  it("a code sent to one email can't be used by another", async () => {
+    expect(
+      (await ensureProfile({ id: "z", email: "someone-else@example.com" }, "EMAIL-ONLY")).ok,
+    ).toBe(false);
   });
 });

@@ -9,6 +9,19 @@ export type OnboardResult =
 
 export const INVITE_COOKIE = "paperyth_invite";
 
+type InviteRow = {
+  id: string;
+  email: string | null;
+  used_by: string | null;
+  expires_at?: string | null;
+};
+
+/** Unused and not past its expiry. (Invites from before expiry existed have none: still valid.) */
+export function inviteUsable(inv: InviteRow, now = Date.now()): boolean {
+  if (inv.used_by) return false;
+  return !inv.expires_at || new Date(inv.expires_at).getTime() > now;
+}
+
 export function isBootstrapAdmin(email: string | null | undefined) {
   const boot = env.adminBootstrapEmail();
   return Boolean(boot && email && email.toLowerCase() === boot);
@@ -27,7 +40,11 @@ export async function ensureProfile(
 ): Promise<OnboardResult> {
   const db = createAdminClient();
   const email = user.email?.toLowerCase() ?? null;
-  const { data: existing } = await db.from("profiles").select("id, role, suspended").eq("id", user.id).maybeSingle();
+  const { data: existing } = await db
+    .from("profiles")
+    .select("id, role, suspended")
+    .eq("id", user.id)
+    .maybeSingle();
 
   if (existing) {
     const p = existing as { role: "user" | "admin"; suspended: boolean };
@@ -43,14 +60,41 @@ export async function ensureProfile(
   let inviteId: string | null = null;
   if (!bootstrap && (await getSetting("invite_only"))) {
     const code = inviteCode?.trim().toUpperCase();
+    const candidates: string[] = [];
     if (code) {
-      const { data } = await db.from("invites").select("id, email").eq("code", code).is("used_by", null).maybeSingle();
-      const inv = data as { id: string; email: string | null } | null;
-      if (inv && (!inv.email || inv.email.toLowerCase() === email)) inviteId = inv.id;
+      const { data } = await db
+        .from("invites")
+        .select("*")
+        .eq("code", code)
+        .is("used_by", null)
+        .maybeSingle();
+      const inv = data as InviteRow | null;
+      // A code sent to an email works only for that email.
+      if (inv && inviteUsable(inv) && (!inv.email || inv.email.toLowerCase() === email))
+        candidates.push(inv.id);
     }
-    if (!inviteId && email) {
-      const { data } = await db.from("invites").select("id").ilike("email", email).is("used_by", null).limit(1);
-      inviteId = (data as { id: string }[] | null)?.[0]?.id ?? null;
+    if (email) {
+      const { data } = await db
+        .from("invites")
+        .select("*")
+        .ilike("email", email)
+        .is("used_by", null);
+      for (const inv of (data ?? []) as InviteRow[])
+        if (inviteUsable(inv) && !candidates.includes(inv.id)) candidates.push(inv.id);
+    }
+    // Claim it in one step that only succeeds while it is still unused: if two people
+    // sign up with the same code at the same moment, exactly one of them gets it.
+    for (const id of candidates) {
+      const { data: claimed } = await db
+        .from("invites")
+        .update({ used_by: user.id, used_at: new Date().toISOString() })
+        .eq("id", id)
+        .is("used_by", null)
+        .select("id");
+      if ((claimed as unknown[] | null)?.length) {
+        inviteId = id;
+        break;
+      }
     }
     if (!inviteId) {
       await db.auth.admin.deleteUser(user.id).catch(() => undefined);
@@ -60,11 +104,24 @@ export async function ensureProfile(
 
   const role = bootstrap ? "admin" : "user";
   const displayName = user.name?.trim() || (email ? email.split("@")[0] : "Researcher");
-  const { error } = await db.from("profiles").insert({ id: user.id, email, display_name: displayName, role });
-  if (error && !error.message.includes("duplicate")) throw error;
-  await db.from("user_plans").upsert({ user_id: user.id, plan_id: "free", status: "active" }, { onConflict: "user_id", ignoreDuplicates: true });
-  if (inviteId) {
-    await db.from("invites").update({ used_by: user.id, used_at: new Date().toISOString() }).eq("id", inviteId);
+  const { error } = await db
+    .from("profiles")
+    .insert({ id: user.id, email, display_name: displayName, role });
+  if (error && !error.message.includes("duplicate")) {
+    // Give the invite back so the person can try again.
+    if (inviteId)
+      await db
+        .from("invites")
+        .update({ used_by: null, used_at: null })
+        .eq("id", inviteId)
+        .eq("used_by", user.id);
+    throw error;
   }
+  await db
+    .from("user_plans")
+    .upsert(
+      { user_id: user.id, plan_id: "free", status: "active" },
+      { onConflict: "user_id", ignoreDuplicates: true },
+    );
   return { ok: true, created: true, role };
 }

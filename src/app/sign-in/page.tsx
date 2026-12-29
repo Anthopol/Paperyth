@@ -10,7 +10,7 @@ import { ThemeToggle } from "@/components/shell/theme-toggle";
 export const metadata: Metadata = { title: "Sign in" };
 
 const ERRORS: Record<string, string> = {
-  invite_required: "Paperyth is invite-only for now. Enter an invite code, or join the waitlist below.",
+  invite_required: "Paperyth is invite-only for now. That invite code is missing, already used or expired (codes work once and expire). Enter a valid code, or join the waitlist below.",
   suspended: "This account is suspended. Contact the administrator.",
   session: "Your session couldn't be created. Please try again.",
 };

@@ -74,6 +74,7 @@ export const settingSchemas = {
   payments_enabled: z.boolean(),
   invite_only: z.boolean(),
   grace_days: z.number().int().min(0).max(60),
+  invite_expiry_days: z.number().int().min(1).max(90),
   passkeys_enabled: z.boolean(),
   admin_email_fallback: z.boolean(),
   active_gateways: z.array(z.string().min(2).max(40)).max(10),

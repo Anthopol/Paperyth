@@ -624,3 +624,16 @@ How to check (Paystack **test** keys only):
 - Generation starts only after the voice model has loaded, so download time doesn't skew the speed measurement.
 - Tests: `tests/read-aloud-buffering.test.ts` (the wait formula, and the engine with a fake engine slower than
   playback: one wait, zero stalls).
+
+### 2026-12-29 — Invite codes: used once, and they expire
+
+- **Expiry:** invites carry `expires_at` (migration `0004_invite_expiry.sql`; open invites from before get 14 days
+  from the migration). Default 14 days, set in Admin → Settings ("invite codes expire after"). Re-sending an
+  invite renews it. Admin → Invites shows "open · expires in N days" or "expired".
+- **Truly once:** the invite is claimed with one conditional update (`… where id = ? and used_by is null`) before
+  the profile is created, so two sign-ups with the same code at the same moment can't both get in; the loser's
+  auth user is removed. If creating the profile fails, the invite is given back.
+- Unchanged: a code sent to an email works only for that email; codes are 8 random characters.
+- The sign-in page says a refused code may be missing, used or expired.
+- If the app runs before 0004 is applied, invites are still created (without expiry) instead of failing.
+- Tests: `tests/onboard.test.ts` (expired code, expired email invite, simultaneous use, wrong email).
